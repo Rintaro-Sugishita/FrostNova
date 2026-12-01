@@ -51,7 +51,7 @@ namespace FrostNova.Core.ExcelWork.TemplateFramework
             get; set;
         } = "";
 
-        internal RangeTemplate(Sheet sheet, int fromRow, int fromColumn, int toRow, int toColumn, InsertShiftType? shiftType = null)
+        internal RangeTemplate(Sheet sheet, int fromRow, int fromColumn, int toRow, int toColumn, InsertShiftType? shiftType = null, int reserveRows = 0)
         {
             _sheet = sheet;
             FromRow = fromRow;
@@ -63,6 +63,65 @@ namespace FrostNova.Core.ExcelWork.TemplateFramework
 
             _templateRange = GetTemplateRange();
             Analyze();
+
+            Reserve(reserveRows);
+        }
+
+        /// <summary>
+        /// Rows still available from a bulk reservation, so that Flush can skip the per-row insert.
+        /// </summary>
+        private int _reservedRows;
+
+        /// <summary>
+        /// Makes room for <paramref name="rowCount"/> template blocks in ONE insert, instead of letting
+        /// each row-wise Flush insert a block of its own.
+        ///
+        /// Why this matters: inserting rows makes the backend shift every formula reference in the
+        /// workbook, so a single insert costs roughly O(number of formula cells in the book). Doing it
+        /// once per data row therefore makes a large export O(rows x formulas). Reserving up front
+        /// keeps the shifting to one pass per template.
+        ///
+        /// Only row-wise flushing (Flush(value, pasteRow)) uses the reservation; a flush that also
+        /// passes a column inserts as before. Unused reserved rows are removed on Dispose.
+        /// </summary>
+        /// <param name="rowCount">How many times the template block will be flushed. 0 or less does nothing.</param>
+        public void Reserve(int rowCount)
+        {
+            if (rowCount <= 0) { return; }
+            var blockRows = _templateRange.RowCount;
+            if (blockRows <= 0) { return; }
+
+            // Nothing below the template block means nothing to push down: the rows are already free,
+            // so skip the insert altogether. This is the common case for a sheet cloned from a
+            // template, and it avoids the workbook-wide formula shifting entirely.
+            if (!HasContentBelowTemplate())
+            {
+                _reservedRows += rowCount;
+                return;
+            }
+
+            _sheet.InsertRow(_templateRange.Row + blockRows, rowCount * blockRows);
+            _reservedRowsInserted += rowCount;
+            _reservedRows += rowCount;
+        }
+
+        /// <summary>Reserved rows that were actually inserted (and so must be removed again if unused).</summary>
+        private int _reservedRowsInserted;
+
+        /// <summary>True when the sheet has anything below the template block.</summary>
+        private bool HasContentBelowTemplate()
+        {
+            try
+            {
+                using var used = _sheet.GetUsedRange();
+                if (used == null) { return false; }
+                var lastUsedRow = used.Row + used.RowCount - 1;
+                return lastUsedRow > _templateRange.Row + _templateRange.RowCount - 1;
+            }
+            catch
+            {
+                return true;   // cannot tell: keep the previous (always insert) behaviour
+            }
         }
 
         public void SetValue(int relativeRow, int relativeColumn, object value, bool canOverwrite = true, string format = "", HorizontalAlignment horizontalAlignment = HorizontalAlignment.General, VerticalAlignment verticalAlignment = VerticalAlignment.Top)
@@ -146,9 +205,18 @@ namespace FrostNova.Core.ExcelWork.TemplateFramework
             {
                 if (pasteRow != -1 && pasteColumn == -1)
                 {
-                    //insert row
-                    _sheet.InsertRow(pasteRow, _templateRange.RowCount);
-
+                    // Room already exists when rows were reserved in bulk (see Reserve): skip the
+                    // per-row insert, which would shift every formula in the workbook again.
+                    if (_reservedRows > 0)
+                    {
+                        _reservedRows--;
+                        if (_reservedRowsInserted > _reservedRows) { _reservedRowsInserted = _reservedRows; }
+                    }
+                    else
+                    {
+                        //insert row
+                        _sheet.InsertRow(pasteRow, _templateRange.RowCount);
+                    }
                 }
                 else if (pasteRow == -1 && pasteColumn != -1)
                 {
@@ -409,6 +477,23 @@ namespace FrostNova.Core.ExcelWork.TemplateFramework
 
         public void Dispose()
         {
+            // Give back rows that were reserved but never flushed, so an over-estimated reservation
+            // does not leave blank rows behind.
+            if (_reservedRowsInserted > 0 && _templateRange != null)
+            {
+                // Only rows that were really inserted need removing; a reservation that inserted
+                // nothing (empty space below the template) leaves no rows behind.
+                var blockRows = _templateRange.RowCount;
+                var unusedInserted = Math.Min(_reservedRowsInserted, _reservedRows);
+                if (blockRows > 0 && unusedInserted > 0)
+                {
+                    var firstUnused = _templateRange.Row + blockRows + (flushedCount * blockRows);
+                    _sheet.DeleteRow(firstUnused, unusedInserted * blockRows);
+                }
+            }
+            _reservedRows = 0;
+            _reservedRowsInserted = 0;
+
             _templateRange?.Dispose();
             if (isTemplateDelete)
             {
