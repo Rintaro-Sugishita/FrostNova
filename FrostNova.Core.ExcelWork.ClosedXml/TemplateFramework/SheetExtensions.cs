@@ -2,28 +2,32 @@ namespace FrostNova.Core.ExcelWork.TemplateFramework
 {
     public static class SheetExtensions
     {
-        public static RangeTemplate GetTemplate(this Sheet sheet, int fromRow, int fromColumn, int toRow, int toColumn, InsertShiftType? shiftType = null)
+        // reserveRows: how many times the template block will be flushed with Flush(value, pasteRow).
+        // Passing it makes room for every row in ONE insert instead of one insert per row, which keeps
+        // a large export from paying the backend's workbook-wide formula shifting once per row.
+        // See RangeTemplate.Reserve. 0 (the default) keeps the previous behaviour exactly.
+        public static RangeTemplate GetTemplate(this Sheet sheet, int fromRow, int fromColumn, int toRow, int toColumn, InsertShiftType? shiftType = null, int reserveRows = 0)
         {
-            return new RangeTemplate(sheet, fromRow, fromColumn, toRow, toColumn, shiftType);
+            return new RangeTemplate(sheet, fromRow, fromColumn, toRow, toColumn, shiftType, reserveRows);
         }
 
-        public static RangeTemplate GetTemplate(this Sheet sheet, int fromRow, string fromColumn, int toRow, string toColumn, InsertShiftType? shiftType = null)
+        public static RangeTemplate GetTemplate(this Sheet sheet, int fromRow, string fromColumn, int toRow, string toColumn, InsertShiftType? shiftType = null, int reserveRows = 0)
         {
-            return new RangeTemplate(sheet, fromRow, ExcelFunctions.GetColumnIndex(fromColumn), toRow, ExcelFunctions.GetColumnIndex(toColumn), shiftType);
+            return new RangeTemplate(sheet, fromRow, ExcelFunctions.GetColumnIndex(fromColumn), toRow, ExcelFunctions.GetColumnIndex(toColumn), shiftType, reserveRows);
         }
 
-        public static RangeTemplate GetTemplate(this Sheet sheet, string fromAddress, string toAddress, InsertShiftType? shiftType = null)
+        public static RangeTemplate GetTemplate(this Sheet sheet, string fromAddress, string toAddress, InsertShiftType? shiftType = null, int reserveRows = 0)
         {
             // Use the top-left cell of each address as the range bounds.
             var (fromRow, fromColumn, _, _) = ExcelFunctions.ParseAddress(fromAddress);
             var (toRow, toColumn, _, _) = ExcelFunctions.ParseAddress(toAddress);
-            return new RangeTemplate(sheet, fromRow, fromColumn, toRow, toColumn, shiftType);
+            return new RangeTemplate(sheet, fromRow, fromColumn, toRow, toColumn, shiftType, reserveRows);
         }
 
-        public static RangeTemplate GetTemplate(this Sheet sheet, InsertShiftType? shiftType = null)
+        public static RangeTemplate GetTemplate(this Sheet sheet, InsertShiftType? shiftType = null, int reserveRows = 0)
         {
             using var range = sheet.GetUsedRange();
-            return GetTemplate(sheet, range.Row, range.Column, range.Row + range.RowCount - 1, range.Column + range.ColumnCount - 1, shiftType);
+            return GetTemplate(sheet, range.Row, range.Column, range.Row + range.RowCount - 1, range.Column + range.ColumnCount - 1, shiftType, reserveRows);
         }
     }
 }

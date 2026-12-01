@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <Version>0.0.10</Version>
+    <Version>0.0.11</Version>
     <Description>EPPlus-based Excel (.xlsx) read/write helpers for FrostNova. NOTE: this package is MIT-licensed but depends on EPPlus, which is licensed under the Polyform Noncommercial License 1.0.0 (v5+). Non-commercial use is free; commercial use requires a paid EPPlus commercial license. The MIT license covers FrostNova's own code only and does not grant any right to use EPPlus. The consuming application must declare its EPPlus license once at startup (e.g. ExcelPackage.License.SetNonCommercialPersonal / SetCommercial). See https://epplussoftware.com/developers/licenseexception</Description>
     <PackageReleaseNotes>Depends on EPPlus (Polyform Noncommercial License) — commercial use requires a paid EPPlus commercial license. EPPlus license must be declared by the consuming application at startup.</PackageReleaseNotes>
   </PropertyGroup>

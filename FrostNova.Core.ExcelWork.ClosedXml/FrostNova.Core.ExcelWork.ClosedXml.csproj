@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <Version>0.0.3</Version>
+    <Version>0.0.4</Version>
     <RootNamespace>FrostNova.Core.ExcelWork</RootNamespace>
     <AssemblyName>FrostNova.Core.ExcelWork.ClosedXml</AssemblyName>
     <PackageId>FrostNova.Core.ExcelWork.ClosedXml</PackageId>
