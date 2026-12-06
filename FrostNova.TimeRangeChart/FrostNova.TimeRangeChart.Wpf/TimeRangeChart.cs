@@ -1226,7 +1226,7 @@ public class TimeRangeChart : Control
         {
             var item = newTicks.mainTicks[i];
             string text = item.ToString(HeaderFormat);
-            var brush = HeaderBrushSelector?.Invoke(this, item.Date) ?? Brushes.Black;
+            var brush = HeaderBrushSelector?.Invoke(this, item.Date) ?? Foreground ?? Brushes.Black;
             var ft = new FormattedText(
                 text,
                 CultureInfo.CurrentCulture,
@@ -1305,7 +1305,7 @@ public class TimeRangeChart : Control
         {
             var item = ticks[i];
             string text = item.Date.ToString(subScaleFormat);
-            var brush = Brushes.Black;
+            var brush = dp.Foreground ?? Brushes.Black;
             var ft = new FormattedText(
                 text,
                 CultureInfo.CurrentCulture,

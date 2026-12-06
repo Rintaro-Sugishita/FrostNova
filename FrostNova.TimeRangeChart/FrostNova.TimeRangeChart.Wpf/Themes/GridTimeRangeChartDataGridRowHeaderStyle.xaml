@@ -47,12 +47,20 @@
     <Style x:Key="dataGridRowHeaderRowStyle" TargetType="{x:Type DataGridRow}">
         <Setter Property="Height" Value="{Binding Height}" />
         <Setter Property="BorderThickness" Value="0,0,0,0.5" />
-        <Setter Property="BorderBrush" Value="Gray" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.GridLine}" />
         <Setter Property="Visibility" Value="Collapsed" />
         <Setter Property="Margin" Value="0" />
     </Style>
 
     <Style x:Key="dataGridTimeRangeChartStyle" TargetType="{x:Type local:GridTimeRangeChart}">
+        <!-- 配色は FrostNova.Core.Wpf のテーマ辞書に任せる。
+             DynamicResource なので、開いている画面もテーマ切替に追従する。 -->
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
+        <Setter Property="RuledLineFill" Value="{DynamicResource FrostNova.Brush.GridLine}" />
+        <Setter Property="NonWorkingRangeBackground" Value="{DynamicResource FrostNova.Brush.ChartNonWorking}" />
+        <Setter Property="SummaryHeaderForeground" Value="{DynamicResource FrostNova.Brush.Text}" />
+
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:GridTimeRangeChart}">
@@ -84,6 +92,9 @@
                             Grid.Column="0"
                             Grid.RowSpan="2"
                             AutoGenerateColumns="False"
+                            Background="Transparent"
+                            Foreground="{DynamicResource FrostNova.Brush.Text}"
+                            RowBackground="Transparent"
                             CanUserAddRows="False"
                             CanUserDeleteRows="False"
                             CanUserReorderColumns="False"

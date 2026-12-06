@@ -1,11 +1,20 @@
 ﻿<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
+        <!--
+    色はテーマ辞書のキー(FrostNova.Brush.*)を DynamicResource で引く。
+    この辞書自身が明色テーマを取り込んでいるので、この辞書だけをマージしている
+    既存アプリは従来と同じ見た目のまま動く。
+    -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/FrostNova.Core.Wpf;component/Resources/ThemeLight.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
     <Style x:Key="FrostNovaToggleButtonStyle" TargetType="{x:Type ToggleButton}">
         <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="Foreground" Value="Black" />
-        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}" />
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="BorderBrush" Value="#ADADAD" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlBorder}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="BorderThickness" Value="1" />

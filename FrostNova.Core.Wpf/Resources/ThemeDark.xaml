@@ -1,0 +1,79 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib">
+
+    <!--
+    FrostNova 暗色テーマ。
+    ThemeLight.xaml と同じキーを 1 対 1 で持つこと（片方だけのキーを作らない）。
+    面の色は ErCreator のキャンバス/メニュー暗色（#1C1F24 / #23272E / #3A4048 / #E2E5EA）に合わせ、
+    同じ画面内でダイアログだけ色味が浮かないようにしている。
+    -->
+
+    <!-- FrostNovaTheme が「テーマ辞書」を見分けるための目印。配色には使わない。 -->
+    <sys:String x:Key="FrostNova.ThemeDictionaryKind">Dark</sys:String>
+
+    <!-- 面 -->
+    <SolidColorBrush x:Key="FrostNova.Brush.Surface" Color="#1C1F24" />
+    <SolidColorBrush x:Key="FrostNova.Brush.SurfaceAlt" Color="#23272E" />
+    <SolidColorBrush x:Key="FrostNova.Brush.SurfaceBand" Color="#23272E" />
+
+    <!-- 文字 -->
+    <SolidColorBrush x:Key="FrostNova.Brush.Text" Color="#E2E5EA" />
+    <SolidColorBrush x:Key="FrostNova.Brush.TextSub" Color="#9AA4B2" />
+    <SolidColorBrush x:Key="FrostNova.Brush.TextDisabled" Color="#6B7280" />
+
+    <!-- 枠線 -->
+    <SolidColorBrush x:Key="FrostNova.Brush.Border" Color="#3A4048" />
+
+    <!-- コントロール（ボタンなど） -->
+    <SolidColorBrush x:Key="FrostNova.Brush.Control" Color="#2B313A" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ControlBorder" Color="#4A515C" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ControlHover" Color="#3A4150" />
+
+    <!-- アクセント / 進捗 -->
+    <SolidColorBrush x:Key="FrostNova.Brush.Accent" Color="#4CC2FF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ProgressTrack" Color="#3A4048" />
+
+    <!-- メッセージアイコン（丸地は暗い面でも沈まないよう明るめにする） -->
+    <SolidColorBrush x:Key="FrostNova.Brush.IconGlyph" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.Danger" Color="#FF5555" />
+    <SolidColorBrush x:Key="FrostNova.Brush.Info" Color="#4CA3FF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.Warning" Color="#FFC14D" />
+
+    <!-- 表・一覧（DataGrid）の枠と見出し -->
+    <SolidColorBrush x:Key="FrostNova.Brush.GridLine" Color="#3A4048" />
+    <SolidColorBrush x:Key="FrostNova.Brush.HeaderFace" Color="#2B313A" />
+    <SolidColorBrush x:Key="FrostNova.Brush.HeaderHover" Color="#3A4150" />
+    <!-- 暗色では段差が見えにくいのでグラデーションにせず単色にする -->
+    <SolidColorBrush x:Key="FrostNova.Brush.HeaderBorder" Color="#4A515C" />
+    <SolidColorBrush x:Key="FrostNova.Brush.HeaderLine" Color="#4A515C" />
+    <!-- 見出しの選択状態 -->
+    <SolidColorBrush x:Key="FrostNova.Brush.HeaderSelected" Color="#2F5B45" />
+    <SolidColorBrush x:Key="FrostNova.Brush.HeaderAllSelected" Color="#0F8A48" />
+    <SolidColorBrush x:Key="FrostNova.Brush.HeaderAllSelectedHover" Color="#0C7A3F" />
+    <SolidColorBrush x:Key="FrostNova.Brush.OnAccentText" Color="#FFFFFF" />
+    <!-- 選択されている行 -->
+    <SolidColorBrush x:Key="FrostNova.Brush.RowSelected" Color="#2F4256" />
+
+    <!-- 入力まわり -->
+    <SolidColorBrush x:Key="FrostNova.Brush.FocusOutline" Color="#4CD17A" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ControlHoverBorder" Color="#5A9BD5" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ControlFocusBorder" Color="#4CC2FF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.PlaceholderText" Color="#7C8696" />
+    <SolidColorBrush x:Key="FrostNova.Brush.InputBorder" Color="#4A515C" />
+
+    <!-- スクロールバー（半透明。親の地色に薄く乗る） -->
+    <SolidColorBrush x:Key="FrostNova.Brush.ScrollBarThumb" Color="#6B7482" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ScrollBarBorder" Color="#666B7482" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ScrollBarButtonBorder" Color="#22FFFFFF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ScrollBarTrack" Color="#22FFFFFF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ScrollBarGlyph" Color="#CCE2E5EA" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ScrollBarPressed" Color="#996B7482" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ScrollBarDisabled" Color="#44FFFFFF" />
+
+    <!-- ガントチャート(FrostNova.TimeRangeChart.Wpf)用。 -->
+    <SolidColorBrush x:Key="FrostNova.Brush.ChartNonWorking" Color="#272C34" />
+    <SolidColorBrush x:Key="FrostNova.Brush.SaturdayText" Color="#6FA8FF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.SundayText" Color="#FF7B7B" />
+
+</ResourceDictionary>

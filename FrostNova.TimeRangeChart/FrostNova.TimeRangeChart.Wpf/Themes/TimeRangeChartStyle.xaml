@@ -14,6 +14,13 @@
     </ResourceDictionary.MergedDictionaries>
 
     <Style TargetType="{x:Type local:TimeRangeChart}" x:Key="defaultTimeRangeChartStyle">
+        <!-- 配色は FrostNova.Core.Wpf のテーマ辞書に任せる。
+             DynamicResource なので、開いている画面もテーマ切替に追従する。 -->
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
+        <Setter Property="RuledLineFill" Value="{DynamicResource FrostNova.Brush.GridLine}" />
+        <Setter Property="NonWorkingRangeBackground" Value="{DynamicResource FrostNova.Brush.ChartNonWorking}" />
+
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:TimeRangeChart}">

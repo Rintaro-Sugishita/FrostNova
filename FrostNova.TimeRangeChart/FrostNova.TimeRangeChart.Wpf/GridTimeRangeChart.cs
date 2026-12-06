@@ -158,19 +158,27 @@ namespace FrostNova.TimeRangeChart.Wpf
 
         internal static Brush DefaultHeaderSelector(TimeRangeChart gridChart, DateTime date)
         {
-            if (gridChart.TimeUnit == TimeUnitType.Month) return Brushes.Black;
+            // 平日の色はコントロールの Foreground（テーマ辞書から来る）に任せる。
+            // 黒固定だと暗色テーマで目盛りが読めなくなるため。
+            Brush normal = gridChart.Foreground ?? Brushes.Black;
+
+            if (gridChart.TimeUnit == TimeUnitType.Month) return normal;
 
             // 時刻レベルの表示（スケールが1日未満）では曜日カラーを適用しない
-            if (gridChart.ScaleIncrement < TimeSpan.FromDays(1)) return Brushes.Black;
+            if (gridChart.ScaleIncrement < TimeSpan.FromDays(1)) return normal;
 
-            var b = date.DayOfWeek switch
+            return date.DayOfWeek switch
             {
-                DayOfWeek.Saturday => Brushes.Blue,
-                DayOfWeek.Sunday => Brushes.Red,
-                _ => Brushes.Black
+                DayOfWeek.Saturday => FindBrush(gridChart, "FrostNova.Brush.SaturdayText", Brushes.Blue),
+                DayOfWeek.Sunday => FindBrush(gridChart, "FrostNova.Brush.SundayText", Brushes.Red),
+                _ => normal
             };
-            b.Freeze();
-            return b;
+        }
+
+        /// <summary>テーマ辞書からブラシを引く。見つからなければ従来の色。</summary>
+        private static Brush FindBrush(FrameworkElement element, string key, Brush fallback)
+        {
+            return element.TryFindResource(key) as Brush ?? fallback;
         }
 
         #endregion
