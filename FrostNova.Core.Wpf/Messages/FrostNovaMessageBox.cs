@@ -120,6 +120,27 @@ namespace FrostNova.Core.Wpf.Messages
         }
 
 
+        /// <summary>
+        /// アイコンの丸地の色をテーマから引く。暗色では沈まないよう明るめの値が入っている。
+        /// アプリが同じキーを上書きしていればそれを優先し、どちらも無ければ従来の固定色へ落とす。
+        /// </summary>
+        private static Brush ResolveIconBrush(string resourceKey, byte r, byte g, byte b)
+        {
+            try
+            {
+                if (Application.Current?.TryFindResource(resourceKey) is Brush appBrush)
+                {
+                    return appBrush;
+                }
+                if (Theming.FrostNovaTheme.CreateDictionary()[resourceKey] is Brush themeBrush)
+                {
+                    return themeBrush;
+                }
+            }
+            catch { }
+            return new SolidColorBrush(Color.FromRgb(r, g, b));
+        }
+
         private static MessageWindowViewModel CreateMessageVm(string messageBoxText, string caption = "", MessageBoxButton button = MessageBoxButton.OK, MessageBoxImage icon = MessageBoxImage.None, MessageBoxResult defaultResult = MessageBoxResult.OK)
         {
             var w = new MessageWindowViewModel();
@@ -131,22 +152,22 @@ namespace FrostNova.Core.Wpf.Messages
                 case MessageBoxImage.None:
                     break;
                 case MessageBoxImage.Error:
-                    w.IconBackgroundBrush = new SolidColorBrush(Color.FromRgb(0xDD, 0, 0));
+                    w.IconBackgroundBrush = ResolveIconBrush("FrostNova.Brush.Danger", 0xDD, 0, 0);
                     w.IconBackgroundText = "\uF136";
                     w.IconForegroundText = "\uF13D";
                     break;
                 case MessageBoxImage.Question:
-                    w.IconBackgroundBrush = new SolidColorBrush(Color.FromRgb(0x0, 0x6C, 0xDF));
+                    w.IconBackgroundBrush = ResolveIconBrush("FrostNova.Brush.Info", 0x0, 0x6C, 0xDF);
                     w.IconBackgroundText = "\uF136";
                     w.IconForegroundText = "\uF142";
                     break;
                 case MessageBoxImage.Warning:
-                    w.IconBackgroundBrush = new SolidColorBrush(Color.FromRgb(0xFE, 0xB0, 0));
+                    w.IconBackgroundBrush = ResolveIconBrush("FrostNova.Brush.Warning", 0xFE, 0xB0, 0);
                     w.IconBackgroundText = "\uF139";
                     w.IconForegroundText = "\uF13B";
                     break;
                 case MessageBoxImage.Information:
-                    w.IconBackgroundBrush = new SolidColorBrush(Color.FromRgb(0x0, 0x6C, 0xDF));
+                    w.IconBackgroundBrush = ResolveIconBrush("FrostNova.Brush.Info", 0x0, 0x6C, 0xDF);
                     w.IconBackgroundText = "\uF136";
                     w.IconForegroundText = "\uF13C";
                     break;

@@ -3,17 +3,25 @@
 
     <!--
     FrostNova 共通ボタンスタイルの「単一定義元」。
-    色リテラルと標準プリミティブのみで構成し、他リソースへ依存しない。
     Core.Wpf の MessageWindow と FrostNova.Core.Wpf.Controls の両方がこれを参照して
     見た目を一元管理する(Controls -> Core.Wpf の参照は既存で、循環しない)。
+
+    色はテーマ辞書のキー(FrostNova.Brush.*)を DynamicResource で引く。
+    この辞書自身が明色テーマを取り込んでいるので、この辞書だけをマージしている
+    既存アプリは従来と同じ見た目のまま動く(キー未解決にならない)。
+    暗色に切り替えるアプリは FrostNovaTheme.Apply/Attach で暗色辞書を後から重ねる
+    (MergedDictionaries は後に足したものが先に引かれるため上書きになる)。
     -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/FrostNova.Core.Wpf;component/Resources/ThemeLight.xaml" />
+    </ResourceDictionary.MergedDictionaries>
     <Style x:Key="FrostNovaButtonStyle" TargetType="{x:Type Button}">
         <Setter Property="Margin" Value="2,1,2,1" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="Foreground" Value="Black" />
-        <Setter Property="Background" Value="White" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}" />
         <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="BorderBrush" Value="#ADADAD" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlBorder}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="BorderThickness" Value="1" />
@@ -22,6 +30,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type Button}">
                     <Border
+                        x:Name="border"
                         Background="{TemplateBinding Background}"
                         BorderBrush="{TemplateBinding BorderBrush}"
                         BorderThickness="{TemplateBinding BorderThickness}"
@@ -35,6 +44,8 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
+                            <!-- 明色では ControlHover = Control 同色なので、従来どおり影だけが付く -->
+                            <Setter TargetName="border" Property="Background" Value="{DynamicResource FrostNova.Brush.ControlHover}" />
                             <Setter Property="Effect">
                                 <Setter.Value>
                                     <DropShadowEffect

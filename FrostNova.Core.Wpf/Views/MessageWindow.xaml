@@ -16,14 +16,17 @@
         MaxHeight="600" MinHeight="70"
         WindowStartupLocation="CenterOwner"
         Title="{Binding TitleText}"
-        
-
+        Background="{DynamicResource FrostNova.Brush.Surface}"
+        Foreground="{DynamicResource FrostNova.Brush.Text}"
         >
     <Window.Resources>
         <!--
         ボタンの見た目は Core.Wpf の共有辞書(単一定義元)を参照する。
         Window.Resources に置くことで Application 未生成(コンソール等)や
         外部リソース未マージでも常に同じ見た目で表示できる。
+
+        配色キー(FrostNova.Brush.*)は ButtonStyles.xaml が取り込む明色テーマで解決される。
+        暗色のときはコンストラクタの FrostNovaTheme.Attach が暗色辞書を後から重ねて上書きする。
         -->
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
@@ -50,16 +53,61 @@
         </Grid.ColumnDefinitions>
         <Grid HorizontalAlignment="Center" Margin="4, 14 0, 10">
             <TextBlock FontFamily="Segoe Fluent Icons" FontSize="40" Foreground="{Binding IconBackgroundBrush}" Text="{Binding IconBackgroundText}"></TextBlock>
-            <TextBlock FontFamily="Segoe Fluent Icons" FontSize="40" Foreground="White" Text="{Binding IconForegroundText}" />
+            <TextBlock FontFamily="Segoe Fluent Icons" FontSize="40" Foreground="{DynamicResource FrostNova.Brush.IconGlyph}" Text="{Binding IconForegroundText}" />
 
 
         </Grid>
         <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Visible" >
-
-            <TextBlock  TextWrapping="Wrap" Text="{Binding Message}"  />
+            <ScrollViewer.Resources>
+                <!-- この ScrollViewer の配下だけに効く(他のアプリ/画面のスクロールバーは変えない) -->
+                <Style TargetType="{x:Type ScrollBar}">
+                    <Setter Property="Width" Value="10" />
+                    <Setter Property="Background" Value="Transparent" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="{x:Type ScrollBar}">
+                                <Grid Background="{TemplateBinding Background}">
+                                    <Track x:Name="PART_Track" IsDirectionReversed="True">
+                                        <!-- 矢印ボタンは置かないが、トラックのクリックでページ送りできるようにしておく -->
+                                        <Track.DecreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageUpCommand" Background="Transparent" BorderThickness="0" Focusable="False" IsTabStop="False">
+                                                <RepeatButton.Template>
+                                                    <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                        <Border Background="Transparent" />
+                                                    </ControlTemplate>
+                                                </RepeatButton.Template>
+                                            </RepeatButton>
+                                        </Track.DecreaseRepeatButton>
+                                        <Track.IncreaseRepeatButton>
+                                            <RepeatButton Command="ScrollBar.PageDownCommand" Background="Transparent" BorderThickness="0" Focusable="False" IsTabStop="False">
+                                                <RepeatButton.Template>
+                                                    <ControlTemplate TargetType="{x:Type RepeatButton}">
+                                                        <Border Background="Transparent" />
+                                                    </ControlTemplate>
+                                                </RepeatButton.Template>
+                                            </RepeatButton>
+                                        </Track.IncreaseRepeatButton>
+                                        <Track.Thumb>
+                                            <Thumb>
+                                                <Thumb.Template>
+                                                    <ControlTemplate TargetType="{x:Type Thumb}">
+                                                        <Border Background="{DynamicResource FrostNova.Brush.ControlBorder}"
+                                                                CornerRadius="3" Margin="3,0" />
+                                                    </ControlTemplate>
+                                                </Thumb.Template>
+                                            </Thumb>
+                                        </Track.Thumb>
+                                    </Track>
+                                </Grid>
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Style>
+            </ScrollViewer.Resources>
+            <TextBlock  TextWrapping="Wrap" Text="{Binding Message}" Foreground="{DynamicResource FrostNova.Brush.Text}" />
         </ScrollViewer>
-        <Border Grid.Row="1" Grid.Column="0" Background="#f0f0f0"/>
-        <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Buttons}" Background="#f0f0f0" BorderThickness="0" IsTabStop="False" 
+        <Border Grid.Row="1" Grid.Column="0" Background="{DynamicResource FrostNova.Brush.SurfaceAlt}"/>
+        <ItemsControl Grid.Row="1" Grid.Column="1" ItemsSource="{Binding Buttons}" Background="{DynamicResource FrostNova.Brush.SurfaceAlt}" BorderThickness="0" IsTabStop="False" 
                       Padding="0,0,10,0"
                       >
             <ItemsControl.ItemTemplate>

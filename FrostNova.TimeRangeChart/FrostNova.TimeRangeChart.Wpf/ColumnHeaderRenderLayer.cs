@@ -78,7 +78,7 @@ public class ColumnHeaderRenderLayer : FrameworkElement
         double offset = GetHorizontalOffset();
         var tf = new Typeface(ParentChart!.FontFamily, ParentChart.FontStyle, ParentChart.FontWeight, ParentChart.FontStretch);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        Brush fg = ParentChart.SummaryHeaderForeground ?? Brushes.Black;
+        Brush fg = ParentChart.SummaryHeaderForeground ?? ParentChart.Foreground ?? Brushes.Black;
 
         // 描画対象の列は 0..n-2。最後の目盛り(n-1)は軸右端の境界として使う。
         int groupStart = 0;

@@ -4,23 +4,24 @@
     xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
     xmlns:behaviors="clr-namespace:FrostNova.Core.Wpf.Behaviors;assembly=FrostNova.Core.Wpf">
 
-    <SolidColorBrush x:Key="headerCellBackground">#f5f5f5</SolidColorBrush>
-    <SolidColorBrush x:Key="selectedHeaderCellBackground">#caead8</SolidColorBrush>
-    <SolidColorBrush x:Key="mouseOverHeaderCellBackground">#ebebeb</SolidColorBrush>
-    <SolidColorBrush x:Key="allSelectedHeaderCellBackground">#107c41</SolidColorBrush>
-    <SolidColorBrush x:Key="allSelectedMouseOverHeaderCellBackground">#0f703b</SolidColorBrush>
-    <SolidColorBrush x:Key="allSelectedHeaderCellForeground">#FFFFFF</SolidColorBrush>
-    <LinearGradientBrush x:Key="columnHeaderCellBorderBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Offset="0" Color="#d3d3d3" />
-        <GradientStop Offset="1" Color="#999999" />
-    </LinearGradientBrush>
+    <!--
+    色はテーマ辞書のキー(FrostNova.Brush.*)を DynamicResource で引く。
+    この辞書自身が明色テーマを取り込んでいるので、この辞書だけをマージしている
+    既存アプリは従来と同じ見た目のまま動く(キー未解決にならない)。
+    暗色に切り替えるアプリは FrostNovaTheme.Apply/Attach で暗色辞書を後から重ねる
+    (MergedDictionaries は後に足したものが先に引かれるため上書きになる)。
+    -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="pack://application:,,,/FrostNova.Core.Wpf;component/Resources/ThemeLight.xaml" />
+    </ResourceDictionary.MergedDictionaries>
 
     <!--  Style of DataGridCell  -->
     <Style x:Key="FrostNovaDataGridCellStyle" TargetType="{x:Type DataGridCell}">
         <!--<Setter Property="BorderThickness" Value="0"/>-->
         <Setter Property="BorderThickness" Value="1.5" />
         <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Foreground" Value="Black" />
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Padding" Value="0" />
         <Setter Property="Template">
@@ -42,7 +43,7 @@
                         </ContentPresenter>
                     </Border>
                     <ControlTemplate.Triggers>
-                        <!-- 
+                        <!--
                           💡ここが最大のポイントです！
                           セルが編集モード（IsEditing = True）になったら、
                           外からの設定を無視して、強制的に縦方向を「Stretch」に上書きします。
@@ -63,77 +64,87 @@
             <Style TargetType="{x:Type TextBox}">
                 <Setter Property="VerticalAlignment" Value="Stretch"/>
                 <Setter Property="VerticalContentAlignment" Value="Center"/>
+                <!--
+                  💡編集用の TextBox は既定で白地・黒文字なので、
+                  暗色テーマでセルを編集すると白い欄が浮く。地の色に合わせる。
+                -->
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}"/>
+                <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+                <Setter Property="CaretBrush" Value="{DynamicResource FrostNova.Brush.Text}"/>
+                <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.InputBorder}"/>
             </Style>
 
         </Style.Resources>
         <Style.Triggers>
             <Trigger Property="IsSelected" Value="True">
-                <Setter Property="BorderBrush" Value="#f0f0f0" />
-                <Setter Property="Background" Value="#f0f0f0" />
-                <Setter Property="Foreground" Value="Black" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.SurfaceAlt}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.SurfaceAlt}" />
+                <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
             </Trigger>
             <Trigger Property="IsFocused" Value="True">
-                <Setter Property="BorderBrush" Value="Green" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.FocusOutline}" />
             </Trigger>
             <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                <Setter Property="BorderBrush" Value="Green" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.FocusOutline}" />
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
                     <Condition Property="IsSelected" Value="True" />
                     <Condition Property="IsFocused" Value="True" />
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="#f0f0f0" />
-                <Setter Property="BorderBrush" Value="Green" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.SurfaceAlt}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.FocusOutline}" />
             </MultiTrigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
                     <Condition Property="IsSelected" Value="True" />
                     <Condition Property="IsKeyboardFocusWithin" Value="True" />
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="#f0f0f0" />
-                <Setter Property="BorderBrush" Value="Green" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.SurfaceAlt}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.FocusOutline}" />
             </MultiTrigger>
         </Style.Triggers>
     </Style>
 
     <!--  Style of DataGridRow  -->
     <Style x:Key="FrostNovaDataGridRowStyle" TargetType="{x:Type DataGridRow}">
-        <Setter Property="Background" Value="White" />
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
         <Style.Triggers>
             <Trigger Property="IsSelected" Value="True">
-                <Setter Property="Background" Value="{StaticResource headerCellBackground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderFace}" />
             </Trigger>
         </Style.Triggers>
     </Style>
 
     <!--  Style of DataGridColumnHeader  -->
     <Style x:Key="FrostNovaDataGridColumnHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
-        <Setter Property="Background" Value="{StaticResource headerCellBackground}" />
-        <Setter Property="BorderBrush" Value="{StaticResource columnHeaderCellBorderBrush}" />
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderFace}" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.HeaderBorder}" />
         <Setter Property="BorderThickness" Value="0.5" />
 
         <Style.Triggers>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{StaticResource mouseOverHeaderCellBackground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderHover}" />
             </Trigger>
             <!--<Trigger Property="IsFocused" Value="True">
                 <Setter Property="Foreground" Value="Green" />
             </Trigger>-->
             <!--<DataTrigger Binding="{Binding }" />-->
             <Trigger Property="att:DataGridColumnHeaderEx.IsSelectedHeader" Value="True">
-                <Setter Property="Background" Value="{StaticResource selectedHeaderCellBackground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderSelected}" />
             </Trigger>
             <Trigger Property="att:DataGridColumnHeaderEx.IsAllSelectedHeader" Value="True">
-                <Setter Property="Background" Value="{StaticResource allSelectedHeaderCellBackground}" />
-                <Setter Property="Foreground" Value="{StaticResource allSelectedHeaderCellForeground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderAllSelected}" />
+                <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.OnAccentText}" />
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
                     <Condition Property="att:DataGridColumnHeaderEx.IsAllSelectedHeader" Value="True" />
                     <Condition Property="IsMouseOver" Value="True" />
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="{StaticResource allSelectedMouseOverHeaderCellBackground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderAllSelectedHover}" />
             </MultiTrigger>
 
             <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGrid}, Path=SelectedCells}" Value="{x:Null}">
@@ -146,40 +157,42 @@
     <Style x:Key="FrostNovaDataGridRowHeaderStyle" TargetType="{x:Type DataGridRowHeader}">
         <Style.Triggers>
             <Trigger Property="IsRowSelected" Value="True">
-                <Setter Property="Background" Value="{StaticResource mouseOverHeaderCellBackground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderHover}" />
             </Trigger>
             <Trigger Property="IsFocused" Value="True">
-                <Setter Property="Background" Value="{StaticResource mouseOverHeaderCellBackground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderHover}" />
             </Trigger>
             <Trigger Property="IsMouseOver" Value="True">
-                <Setter Property="Background" Value="{StaticResource mouseOverHeaderCellBackground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderHover}" />
             </Trigger>
             <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType=DataGridRow}, Path=IsSelected}" Value="True">
-                <Setter Property="Background" Value="LightBlue" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.RowSelected}" />
             </DataTrigger>
             <Trigger Property="att:DataGridRowHeaderEx.IsSelectedHeader" Value="True">
-                <Setter Property="Background" Value="{StaticResource selectedHeaderCellBackground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderSelected}" />
             </Trigger>
             <Trigger Property="att:DataGridRowHeaderEx.IsAllSelectedHeader" Value="True">
-                <Setter Property="Background" Value="{StaticResource allSelectedHeaderCellBackground}" />
-                <Setter Property="Foreground" Value="{StaticResource allSelectedHeaderCellForeground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderAllSelected}" />
+                <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.OnAccentText}" />
             </Trigger>
             <MultiTrigger>
                 <MultiTrigger.Conditions>
                     <Condition Property="att:DataGridRowHeaderEx.IsAllSelectedHeader" Value="True" />
                     <Condition Property="IsMouseOver" Value="True" />
                 </MultiTrigger.Conditions>
-                <Setter Property="Background" Value="{StaticResource allSelectedMouseOverHeaderCellBackground}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderAllSelectedHover}" />
             </MultiTrigger>
         </Style.Triggers>
-        <Setter Property="Background" Value="{StaticResource headerCellBackground}" />
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderFace}" />
+        <!-- テンプレート内の TextBlock は Foreground を継承するので、ここで決めれば文字色も付いてくる -->
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate>
                     <Border
                         Background="{TemplateBinding Background}"
-                        BorderBrush="#a3a3a3"
+                        BorderBrush="{DynamicResource FrostNova.Brush.HeaderLine}"
                         BorderThickness="0.5">
                         <TextBlock
                             VerticalAlignment="Center"
@@ -195,6 +208,41 @@
     </Style>
 
 
+    <!--
+    左上隅の「全選択」ボタン。既定のスタイルは WPF のテーマ側にあり、
+    ここを差し替えないと暗色でも隅だけ白く残る。
+    ComponentResourceKey なので DataGrid の既定テンプレートから DynamicResource で引かれる。
+    -->
+    <Style x:Key="{ComponentResourceKey ResourceId=DataGridSelectAllButtonStyle, TypeInTargetAssembly={x:Type DataGrid}}" TargetType="{x:Type Button}">
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Grid>
+                        <Border
+                            x:Name="corner"
+                            Background="{DynamicResource FrostNova.Brush.HeaderFace}"
+                            BorderBrush="{DynamicResource FrostNova.Brush.HeaderLine}"
+                            BorderThickness="0.5"
+                            SnapsToDevicePixels="True" />
+                        <Polygon
+                            x:Name="arrow"
+                            Margin="8,8,3,3"
+                            HorizontalAlignment="Right"
+                            VerticalAlignment="Bottom"
+                            Fill="{DynamicResource FrostNova.Brush.TextSub}"
+                            Points="0,10 10,10 10,0"
+                            Stretch="Uniform" />
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="corner" Property="Background" Value="{DynamicResource FrostNova.Brush.HeaderHover}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
     <!--  DataGridのスタイル  -->
     <Style x:Key="FrostNovaDataGridStyle" TargetType="{x:Type DataGrid}">
         <Setter Property="AutoGenerateColumns" Value="False" />
@@ -202,8 +250,12 @@
         <Setter Property="ClipboardCopyMode" Value="ExcludeHeader" />
         <Setter Property="SelectionMode" Value="Extended" />
         <Setter Property="SelectionUnit" Value="Cell" />
-        <Setter Property="HorizontalGridLinesBrush" Value="#d4d4d4" />
-        <Setter Property="VerticalGridLinesBrush" Value="#d4d4d4" />
+        <!-- 行が無い余白まで含めた地色。これが無いと暗色でも下半分が白いまま残る -->
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Border}" />
+        <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource FrostNova.Brush.GridLine}" />
+        <Setter Property="VerticalGridLinesBrush" Value="{DynamicResource FrostNova.Brush.GridLine}" />
         <Setter Property="CanUserSortColumns" Value="False" />
         <Setter Property="CanUserReorderColumns" Value="False" />
 
@@ -298,6 +350,10 @@
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="VerticalAlignment" Value="Stretch" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+        <!-- 編集中のセルも地の色に合わせる(暗色で白い入力欄が浮かないように) -->
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
+        <Setter Property="CaretBrush" Value="{DynamicResource FrostNova.Brush.Text}" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type TextBox}">
@@ -315,14 +371,14 @@
                     </Border>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsEnabled" Value="false">
-                            <Setter TargetName="border" Property="Background" Value="{DynamicResource {x:Static SystemColors.ControlBrushKey}}" />
-                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}" />
+                            <Setter TargetName="border" Property="Background" Value="{DynamicResource FrostNova.Brush.SurfaceAlt}" />
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Border}" />
                         </Trigger>
                         <Trigger Property="IsMouseOver" Value="true">
-                            <Setter TargetName="border" Property="BorderBrush" Value="#FF7EB4EA" />
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlHoverBorder}" />
                         </Trigger>
                         <Trigger Property="IsKeyboardFocused" Value="true">
-                            <Setter TargetName="border" Property="BorderBrush" Value="#FF569DE5" />
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlFocusBorder}" />
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>

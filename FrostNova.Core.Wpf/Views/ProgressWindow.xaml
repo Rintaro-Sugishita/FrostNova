@@ -16,19 +16,25 @@
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         Opacity="{Binding WindowOpacity}"
+        Foreground="{DynamicResource FrostNova.Brush.Text}"
         Title="ProgressWindow" Height="100" Width="350">
     <Window.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/FrostNova.Core.Wpf;component/Resources/Converters.xaml" />
+                <!-- 配色キーの既定(明色)。暗色のときはコンストラクタの FrostNovaTheme.Attach が後から重ねて上書きする。 -->
+                <ResourceDictionary Source="/FrostNova.Core.Wpf;component/Resources/ThemeLight.xaml" />
+                <ResourceDictionary Source="/FrostNova.Core.Wpf;component/Resources/ButtonStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+
+            <Style TargetType="{x:Type Button}" BasedOn="{StaticResource FrostNovaButtonStyle}" />
 
             <!-- Windows 11 風 ProgressBar: 細い角丸トラック + アクセント色。
                  不確定時は角丸ピルがスライドする。 -->
             <Style x:Key="Win11ProgressBarStyle" TargetType="{x:Type ProgressBar}">
                 <Setter Property="Height" Value="4" />
-                <Setter Property="Foreground" Value="#0067C0" />
-                <Setter Property="Background" Value="#E6E6E6" />
+                <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Accent}" />
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.ProgressTrack}" />
                 <Setter Property="BorderThickness" Value="0" />
                 <Setter Property="Template">
                     <Setter.Value>
@@ -89,8 +95,8 @@
     </i:Interaction.Behaviors>
 
     <!-- ウィンドウ全体の枠(角丸 + 1pxボーダー)。境界が背景と同化しないようにする。 -->
-    <Border Background="#FFFFFF"
-            BorderBrush="#D5D5D5"
+    <Border Background="{DynamicResource FrostNova.Brush.Surface}"
+            BorderBrush="{DynamicResource FrostNova.Brush.Border}"
             BorderThickness="1"
             CornerRadius="8">
         <Grid Margin="2">
@@ -100,7 +106,7 @@
                 <RowDefinition Height="6" />
                 <RowDefinition Height="30" />
             </Grid.RowDefinitions>
-            <TextBlock Text="{Binding ProgressInfo.Title}" d:Text="grejgioea" FontSize="12" Background="#f3f3f3" Padding="4,0,0,0">
+            <TextBlock Text="{Binding ProgressInfo.Title}" d:Text="grejgioea" FontSize="12" Background="{DynamicResource FrostNova.Brush.SurfaceBand}" Padding="4,0,0,0">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock">
                         <Style.Triggers>

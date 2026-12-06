@@ -7,7 +7,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
       <UseSharedCompilation>false</UseSharedCompilation>
-      <Version>1.1.24</Version>
+      <Version>1.2.0</Version>
   </PropertyGroup>
   
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
@@ -16,8 +16,8 @@
     <ProjectReference Include="..\FrostNova.TimeRangeChart\FrostNova.TimeRangeChart.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
-    <PackageReference Include="FrostNova.Core.Wpf" Version="1.4.8" />
-    <PackageReference Include="FrostNova.Core.Wpf.Controls" Version="1.0.11" />
+    <PackageReference Include="FrostNova.Core.Wpf" Version="1.6.0" />
+    <PackageReference Include="FrostNova.Core.Wpf.Controls" Version="1.1.0" />
     <PackageReference Include="FrostNova.TimeRangeChart" Version="1.1.6" />
   </ItemGroup>
   <ItemGroup>

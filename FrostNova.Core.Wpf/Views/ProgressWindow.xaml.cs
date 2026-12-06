@@ -22,6 +22,9 @@ namespace FrostNova.Core.Wpf.Views
         public ProgressWindow()
         {
             InitializeComponent();
+            // 配色を現在のテーマに合わせる(既定は明色＝従来の見た目)。
+            // WindowStyle="None" でタイトルバーが無いので、DWM 側の指定は不要。
+            Theming.FrostNovaTheme.Attach(this);
         }
     }
 }
