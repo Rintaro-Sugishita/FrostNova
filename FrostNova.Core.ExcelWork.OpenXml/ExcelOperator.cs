@@ -78,7 +78,7 @@ namespace FrostNova.Core.ExcelWork
             Open(fileName);
         }
 
-        /// <summary>Open a file, or start a new workbook when no name is given. The file is not kept locked.</summary>
+        /// <summary>Open a file, or start a new workbook when no name is given. The file is not kept locked. Encrypted files cannot be opened.</summary>
         public void Open(string fileName = "")
         {
             WorkbookContext book;
@@ -99,6 +99,7 @@ namespace FrostNova.Core.ExcelWork
             FileName = path;
         }
 
+        /// <summary>Save to the file it was opened from. See <see cref="SaveAs"/> for the password.</summary>
         public void Save(string password = "")
         {
             if (FileName == null)
@@ -108,14 +109,18 @@ namespace FrostNova.Core.ExcelWork
             SaveAs(FileName, password);
         }
 
+        /// <summary>
+        /// Save to a file. With a password the file is encrypted (AES-256) and Excel asks for it on opening. The
+        /// password is not remembered: saving again without one writes an unprotected file.
+        /// </summary>
         public void SaveAs(string fileName, string password = "")
         {
-            if (!string.IsNullOrEmpty(password))
+            if (password?.Length > PackageEncryption.MaxPasswordLength)
             {
-                throw new NotSupportedException("Password-protected save is not supported by the Open XML backend.");
+                throw new ArgumentException($"Excel accepts passwords of up to {PackageEncryption.MaxPasswordLength} characters.", nameof(password));
             }
             Book.Recalculate = _autoCalculate;
-            Book.Save(fileName);
+            Book.Save(fileName, password);
         }
 
         public void Dispose()

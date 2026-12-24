@@ -274,7 +274,8 @@ For anything not wrapped, `ExcelOperator.Document`, `Sheet.WorksheetPart`, `Exce
 > - Formulas using functions the calculator does not know (or results that depend on Excel's language) are saved
 >   without a result and listed in `ExcelOperator.UncalculatedCells`. Excel calculates them when it opens the file.
 > - Formulas that spill into neighboring cells (`FILTER`, `UNIQUE`, …) can be kept from a template but not written.
-> - Not supported: password-protected save, `SetFont(Font)` and `AddImage(Bitmap)` (use `SetFontFamily` /
+> - Files can be saved with a password (`SaveAs(path, password)`, AES-256) but not opened with one.
+> - Not supported: `SetFont(Font)` and `AddImage(Bitmap)` (use `SetFontFamily` /
 >   `SetFontSize` / `SetBold` and `AddImage(Stream)`), copying sheets that contain pivot tables or slicers.
 > - Inserting or deleting cells that would tear a merged cell, table, pivot table or array formula apart throws
 >   `NotSupportedException` and changes nothing.

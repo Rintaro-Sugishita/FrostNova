@@ -42,7 +42,12 @@ namespace FrostNova.Core.ExcelWork.Internal
             }
         }
 
-        public static WorkbookContext Load(string path) => new(File.ReadAllBytes(path));
+        public static WorkbookContext Load(string path)
+        {
+            var content = File.ReadAllBytes(path);
+            if (PackageEncryption.IsCompoundFile(content)) throw new NotSupportedException("Password-protected files and the old .xls format cannot be opened.");
+            return new WorkbookContext(content);
+        }
 
         public static WorkbookContext Create()
         {
@@ -73,7 +78,7 @@ namespace FrostNova.Core.ExcelWork.Internal
 
         #region save
 
-        public void Save(string path)
+        public void Save(string path, string? password = null)
         {
             // Check before anything is written, so that an unusable name cannot damage an existing file.
             var mainType = MainContentType(path);
@@ -109,7 +114,8 @@ namespace FrostNova.Core.ExcelWork.Internal
                     CopyRelationships(part.GetRelationships(), copy.CreateRelationship);
                 }
             }
-            File.WriteAllBytes(path, output.ToArray());
+            var content = output.ToArray();
+            File.WriteAllBytes(path, string.IsNullOrEmpty(password) ? content : PackageEncryption.Encrypt(content, password));
         }
 
         private static void CopyRelationships(PackageRelationshipCollection source, Func<Uri, TargetMode, string, string, PackageRelationship> create)
