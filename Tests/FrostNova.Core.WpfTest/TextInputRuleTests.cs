@@ -96,6 +96,39 @@ namespace FrostNova.Core.WpfTest
             Assert.Equal(formatted, again);
         }
 
+        [Theory]
+        [InlineData("150", "10", "100", "100")]
+        [InlineData("5", "10", "100", "10")]
+        [InlineData("-5", "0", null, "0")]
+        [InlineData("-50", "-10", null, "-10")]
+        [InlineData("50", "10", "100", null)]
+        [InlineData("100", "10", "100", null)]
+        [InlineData("999999", null, null, null)]
+        [InlineData("-", "0", "100", null)]
+        [InlineData("", "10", "100", null)]
+        public void Number_OutsideTheLimitsBecomesTheNearestOne(string text, string? minimum, string? maximum, string? expected)
+        {
+            var rule = new NumberInputRule(9, 0, false, Japanese, ToDecimal(minimum), ToDecimal(maximum));
+
+            Assert.Equal(expected != null, rule.TryClamp(text, out var clamped));
+            Assert.Equal(expected ?? text, clamped);
+        }
+
+        /// <summary>5 may become 50, but no text starting with a minus sign can reach a minimum of 0.</summary>
+        [Theory]
+        [InlineData("5", "10", TextInputState.Complete)]
+        [InlineData("150", "10", TextInputState.Complete)]
+        [InlineData("-", "0", TextInputState.Invalid)]
+        [InlineData("-5", "0", TextInputState.Invalid)]
+        [InlineData("-", "-10", TextInputState.Intermediate)]
+        [InlineData("-", null, TextInputState.Intermediate)]
+        public void Number_LimitsWhileTyping(string text, string? minimum, object expected)
+            => Assert.Equal((TextInputState)expected,
+                new NumberInputRule(9, 0, false, Japanese, ToDecimal(minimum), 100).Validate(text));
+
+        private static decimal? ToDecimal(string? text)
+            => text == null ? null : decimal.Parse(text, CultureInfo.InvariantCulture);
+
         [Fact]
         public void Number_FrenchSeparatorsAreAcceptedAgain()
         {

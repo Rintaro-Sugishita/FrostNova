@@ -12,35 +12,73 @@ namespace FrostNova.Core.Wpf.InputValidation
         private readonly int _decimalDigits;
         private readonly bool _useSeparator;
         private readonly CultureInfo _culture;
+        private readonly decimal? _minimum;
+        private readonly decimal? _maximum;
 
         /// <summary>
-        /// Creates a rule. Pass 0 as <paramref name="decimalDigits"/> to accept integers only.
+        /// Creates a rule. Pass 0 as <paramref name="decimalDigits"/> to accept integers only. A limit that is null
+        /// does not apply.
         /// </summary>
-        public NumberInputRule(int integerDigits, int decimalDigits, bool useSeparator, CultureInfo culture)
+        public NumberInputRule(int integerDigits, int decimalDigits, bool useSeparator, CultureInfo culture,
+            decimal? minimum = null, decimal? maximum = null)
         {
             _integerDigits = Math.Max(0, integerDigits);
             _decimalDigits = Math.Max(0, decimalDigits);
             _useSeparator = useSeparator;
             _culture = culture;
+            _minimum = minimum;
+            _maximum = maximum;
         }
 
-        /// <summary>Classifies the text.</summary>
-        public TextInputState Validate(string text) => Analyze(text, out _);
+        /// <summary>
+        /// Classifies the text. A number outside the limits is not invalid, because it may be on the way to one inside
+        /// them. Only a minus sign is, when the minimum excludes negative numbers.
+        /// </summary>
+        public TextInputState Validate(string text)
+        {
+            var state = Analyze(text, out var invariant);
+            return _minimum >= 0 && invariant.StartsWith('-') ? TextInputState.Invalid : state;
+        }
+
+        /// <summary>
+        /// Gets the nearest limit for a complete value outside the limits. Returns false when there is nothing to change.
+        /// </summary>
+        public bool TryClamp(string text, out string clamped)
+        {
+            clamped = text;
+            if (!TryParse(text, out var value))
+                return false;
+
+            var limited = value;
+            if (limited > _maximum) limited = _maximum.Value;
+            if (limited < _minimum) limited = _minimum.Value;
+            if (limited == value)
+                return false;
+
+            clamped = Format(limited);
+            return true;
+        }
 
         /// <summary>Formats a complete value for display. Returns false when the text is not a complete value.</summary>
         public bool TryFormat(string text, out string formatted)
         {
             formatted = text;
-            if (Analyze(text, out var invariant) != TextInputState.Complete)
+            if (!TryParse(text, out var value))
                 return false;
 
-            if (!decimal.TryParse(invariant, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
-                    CultureInfo.InvariantCulture, out var value))
-                return false;
-
-            formatted = value.ToString((_useSeparator ? "N" : "F") + _decimalDigits, _culture);
+            formatted = Format(value);
             return true;
         }
+
+        private bool TryParse(string text, out decimal value)
+        {
+            value = 0;
+            return Analyze(text, out var invariant) == TextInputState.Complete
+                   && decimal.TryParse(invariant, NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+                       CultureInfo.InvariantCulture, out value);
+        }
+
+        private string Format(decimal value) => value.ToString((_useSeparator ? "N" : "F") + _decimalDigits, _culture);
 
         /// <summary>
         /// Checks the text and builds a culture independent representation of it.

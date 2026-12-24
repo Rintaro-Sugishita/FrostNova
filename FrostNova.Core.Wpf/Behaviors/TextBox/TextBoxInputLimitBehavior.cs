@@ -24,7 +24,8 @@ namespace FrostNova.Core.Wpf.Behaviors
     /// langword="Ctrl"/>+<c>;</c> inserts today's date, and <see langword="Ctrl"/>+<see langword="Shift"/>+<c>;</c>
     /// inserts the current date and time. </para> <para> Text that can never become valid is rejected while typing. Text
     /// that is still incomplete when the control loses focus or Enter is pressed is reverted to the last committed
-    /// text. Full-width alphanumeric characters are normalized to half-width. </para> <para> This behavior is not thread-safe and should be
+    /// text, and a number outside <c>TextBoxInput.Minimum</c> and <c>TextBoxInput.Maximum</c> becomes the nearest limit.
+    /// Full-width alphanumeric characters are normalized to half-width. </para> <para> This behavior is not thread-safe and should be
     /// used only on the UI thread. </para></remarks>
     public class TextBoxInputLimitBehavior : Behavior<TextBox>
     {
@@ -211,6 +212,11 @@ namespace FrostNova.Core.Wpf.Behaviors
         /// </summary>
         private void Commit(TextBox tb, bool updateSource)
         {
+            // A bound value that was not edited stays as it is. Merely passing through the field must not change it.
+            // The binding may already have received the number outside the limits.
+            if (tb.Text != _committedText && ClampNumber(tb))
+                updateSource |= !IsExplicitBinding(tb);
+
             if (TextBoxInput.GetFormatType(tb) == InputFormatType.None)
             {
                 ApplyCharacterFilter(tb);
@@ -233,6 +239,17 @@ namespace FrostNova.Core.Wpf.Behaviors
 
             _lastAcceptedText = tb.Text;
             _committedText = tb.Text;
+        }
+
+        /// <summary>Moves a number outside the limits to the nearest one. Returns true when the text changed.</summary>
+        private bool ClampNumber(TextBox tb)
+        {
+            if (TextBoxInput.GetFormatType(tb) is not (InputFormatType.Integer or InputFormatType.Decimal)
+                || !CreateNumberRule(tb).TryClamp(Normalize(tb.Text), out var clamped))
+                return false;
+
+            ReplaceText(tb, clamped, clamped.Length);
+            return true;
         }
 
         /// <summary>Formats the text. Returns false when it is not a finished value.</summary>
@@ -286,7 +303,9 @@ namespace FrostNova.Core.Wpf.Behaviors
                 TextBoxInput.GetIntegerDigits(tb),
                 isInteger ? 0 : TextBoxInput.GetDecimalDigits(tb),
                 TextBoxInput.GetUseSeparator(tb),
-                GetTextCulture(tb));
+                GetTextCulture(tb),
+                TextBoxInput.GetMinimum(tb),
+                TextBoxInput.GetMaximum(tb));
         }
 
         private static CharacterInputRule CreateCharacterRule(TextBox tb)

@@ -141,6 +141,41 @@ namespace FrostNova.Core.Wpf.AttachedProperties
                 typeof(TextBoxInput),
                 new PropertyMetadata(false));
 
+
+        /// <summary>Gets the smallest number allowed, or null when there is no lower limit.</summary>
+        public static decimal? GetMinimum(DependencyObject obj)
+            => (decimal?)obj.GetValue(MinimumProperty);
+
+        /// <summary>
+        /// Sets the smallest number allowed. A smaller one becomes this value when editing ends. With 0 or more,
+        /// a minus sign cannot be typed.
+        /// </summary>
+        public static void SetMinimum(DependencyObject obj, decimal? value)
+            => obj.SetValue(MinimumProperty, value);
+
+        public static readonly DependencyProperty MinimumProperty =
+            DependencyProperty.RegisterAttached(
+                "Minimum",
+                typeof(decimal?),
+                typeof(TextBoxInput),
+                new PropertyMetadata(null));
+
+
+        /// <summary>Gets the largest number allowed, or null when there is no upper limit.</summary>
+        public static decimal? GetMaximum(DependencyObject obj)
+            => (decimal?)obj.GetValue(MaximumProperty);
+
+        /// <summary>Sets the largest number allowed. A larger one becomes this value when editing ends.</summary>
+        public static void SetMaximum(DependencyObject obj, decimal? value)
+            => obj.SetValue(MaximumProperty, value);
+
+        public static readonly DependencyProperty MaximumProperty =
+            DependencyProperty.RegisterAttached(
+                "Maximum",
+                typeof(decimal?),
+                typeof(TextBoxInput),
+                new PropertyMetadata(null));
+
         #endregion
 
         #region datetime properties
