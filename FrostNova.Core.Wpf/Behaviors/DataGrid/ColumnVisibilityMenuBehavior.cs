@@ -47,38 +47,21 @@ namespace FrostNova.Core.Wpf.Behaviors
             AssociatedObject.Unloaded += OnUnloaded;
             AssociatedObject.LayoutUpdated += AssociatedObject_LayoutUpdated;
 
-            var window = System.Windows.Window.GetWindow(AssociatedObject);
-            if (window != null)
-            {
-                window.Closed += OnWindowClosed;
-            }
-            else
-            {
-                var dis = AssociatedObject.Dispatcher;
-                dis.BeginInvoke((Action)(() =>
-                {
-                    while (true)
-                    {
-                        try
-                        {
-                            var w = Window.GetWindow(AssociatedObject);
-                            if (w != null)
-                            {
-                                w.Closed += OnWindowClosed;
-                                return;
-                            }
-                            else
-                            {
-                                System.Threading.Thread.Sleep(200);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Trace.WriteLine(ex);
-                        }
-                    }
-                }));
-            }
+            // The window is not known yet while the XAML is being loaded.
+            AssociatedObject.Loaded += OnLoaded;
+            WatchWindow(Window.GetWindow(AssociatedObject));
+        }
+
+        private Window? _window;
+
+        private void OnLoaded(object sender, RoutedEventArgs e) => WatchWindow(Window.GetWindow(AssociatedObject));
+
+        /// <summary>Saves the settings when the window closes. Replaces the window watched before.</summary>
+        private void WatchWindow(Window? window)
+        {
+            if (_window != null) _window.Closed -= OnWindowClosed;
+            _window = window;
+            if (_window != null) _window.Closed += OnWindowClosed;
         }
 
         protected override void OnDetaching()
@@ -89,9 +72,8 @@ namespace FrostNova.Core.Wpf.Behaviors
             if (_cornerButton != null)
                 _cornerButton.Click -= OnCornerClick;
 
-            var window = Window.GetWindow(AssociatedObject);
-            if (window != null)
-                window.Closed -= OnWindowClosed;
+            AssociatedObject.Loaded -= OnLoaded;
+            WatchWindow(null);
 
             base.OnDetaching();
         }

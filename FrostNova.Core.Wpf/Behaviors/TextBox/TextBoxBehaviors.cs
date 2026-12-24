@@ -65,11 +65,7 @@ namespace FrostNova.Core.Wpf.Behaviors
         {
             if (d is TextBox ctrl)
             {
-                // SetBehavior attaches regardless of the value, so turning the limit off must detach explicitly.
-                if (e.NewValue is true)
-                    GeneralHelper.SetBehavior<TextBoxInputLimitBehavior>(ctrl, true);
-                else
-                    GeneralHelper.ClearBehavior<TextBoxInputLimitBehavior>(ctrl);
+                GeneralHelper.SetBehavior<TextBoxInputLimitBehavior>(ctrl, e);
             }
         }
 
