@@ -12,20 +12,23 @@
         WindowStyle="None"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type={x:Type vm:ColorSelectDialogViewModel},IsDesignTimeCreatable=True}"
-        Title="ColorSelectDialog" Height="340" Width="320">
+        Title="ColorSelectDialog" Height="390" Width="340">
     <i:Interaction.Behaviors>
-        <behaviors:WindowDragMoveBehavior />
+        <!-- 入力欄での単語選択などで閉じないようにする -->
+        <behaviors:WindowDragMoveBehavior IsCloseDoubleClick="False" />
     </i:Interaction.Behaviors>
-    <Border BorderBrush="#ADADAD"
+    <!-- ウィンドウ自体は透明なので、背景はここで全面を塗る -->
+    <Border Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
+            BorderBrush="#ADADAD"
             BorderThickness="1"
-            CornerRadius="3">
+            CornerRadius="6">
         <Grid>
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition />
-                <RowDefinition Height="36"/>
+                <RowDefinition Height="44"/>
             </Grid.RowDefinitions>
-            <local:ColorPalette Background="White" Height="80"
+            <local:ColorPalette Margin="0,2,0,0"
                                 SelectedColor="{Binding SelectedColor, Mode=TwoWay}"
                                 SetRecentlyUsedColorsFunc="{Binding SetRecentlyUsedColorsFunc}"
                                 RecentlyUsedColors="{Binding RecentlyUsedList}" />
@@ -33,10 +36,9 @@
                                  SelectedColor="{Binding SelectedColor, Mode=TwoWay}"
                                  OldColor="{Binding OldColor}" />
             <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right"
-                        VerticalAlignment="Center" Margin="0,0,8,0"
-                        Background="White">
-                <Button x:Name="okButton" Width="70" Content="OK" Margin="0,0,4,0" Command="{Binding CloseCommand}" />
-                <Button x:Name="cancelButton" Width="70" Content="キャンセル" Command="{Binding CloseCancelCommand}" />
+                        VerticalAlignment="Center" Margin="0,0,8,0">
+                <Button x:Name="okButton" Width="76" Height="26" Content="OK" Margin="0,0,6,0" Command="{Binding CloseCommand}" />
+                <Button x:Name="cancelButton" Width="76" Height="26" Content="キャンセル" Command="{Binding CloseCancelCommand}" />
             </StackPanel>
         </Grid>
     </Border>

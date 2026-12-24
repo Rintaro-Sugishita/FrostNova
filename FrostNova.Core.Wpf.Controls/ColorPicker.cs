@@ -183,7 +183,10 @@ namespace FrostNova.Core.Wpf.Controls
                     toggleButton.IsChecked = false;
                     if (SelectedColor != null)
                     {
-                        RecentlyUsedColors = SetRecentlyUsedColorsFunc?.Invoke() ?? ColorSelectDialogViewModel.ReadColor();
+                        var recentColors = SetRecentlyUsedColorsFunc?.Invoke() ?? ColorSelectDialogViewModel.ReadColor();
+
+                        // Arrays and other fixed collections cannot be inserted into.
+                        RecentlyUsedColors = recentColors.IsReadOnly ? new List<Color>(recentColors) : recentColors;
                         RecentlyUsedColors.Insert(0, SelectedColor.Value);
                         ColorSelectDialogViewModel.SaveColor(RecentlyUsedColors.Distinct().ToList());
                     }

@@ -1,12 +1,26 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
+                    xmlns:behaviors="clr-namespace:FrostNova.Core.Wpf.Behaviors;assembly=FrostNova.Core.Wpf"
+                    xmlns:conv="clr-namespace:FrostNova.Core.Wpf.Controls.Converters"
                     xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls">
 
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/ColorSliderStyle.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf;component/Resources/Converters.xaml" />
     </ResourceDictionary.MergedDictionaries>
+
+    <conv:ColorComponentConverter x:Key="colorComponentConverter"/>
+
+    <!-- 半透明色の下に敷く市松模様 -->
+    <DrawingBrush x:Key="transparencyCheckerBrush" TileMode="Tile" Viewport="0,0,8,8" ViewportUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="White" Geometry="M0,0 H2 V2 H0 Z"/>
+                <GeometryDrawing Brush="#CCCCCC" Geometry="M0,0 H1 V1 H0 Z M1,1 H2 V2 H1 Z"/>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
 
     <!-- 水平スライダー共通スタイル -->
     <Style x:Key="colorSelectorSliderStyle" BasedOn="{StaticResource colorSliderStyle}" TargetType="{x:Type Slider}">
@@ -87,7 +101,7 @@
                         <Grid Grid.Row="2" Margin="8,6,8,6">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="2*"/>
-                                <ColumnDefinition Width="1"/>
+                                <ColumnDefinition Width="13"/>
                                 <ColumnDefinition Width="90"/>
                             </Grid.ColumnDefinitions>
 
@@ -120,7 +134,10 @@
                                              VerticalContentAlignment="Center"
                                              TextAlignment="Right"
                                              att:TextBoxEx.IsClearButtonShow="False"
-                                             Text="{Binding SelectedRed, UpdateSourceTrigger=LostFocus}"/>
+                                             Text="{Binding SelectedRed, Converter={StaticResource colorComponentConverter}}"
+                                             behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
+                                             att:TextBoxInput.FormatType="Integer"
+                                             att:TextBoxInput.IntegerDigits="3"/>
                                     <Slider Grid.Row="0" Grid.Column="2" Margin="4,0,0,0"
                                             Foreground="Red"
                                             Style="{StaticResource colorSelectorSliderStyle}"
@@ -134,7 +151,10 @@
                                              VerticalContentAlignment="Center"
                                              TextAlignment="Right"
                                              att:TextBoxEx.IsClearButtonShow="False"
-                                             Text="{Binding SelectedGreen}"/>
+                                             Text="{Binding SelectedGreen, Converter={StaticResource colorComponentConverter}}"
+                                             behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
+                                             att:TextBoxInput.FormatType="Integer"
+                                             att:TextBoxInput.IntegerDigits="3"/>
                                     <Slider Grid.Row="1" Grid.Column="2" Margin="4,0,0,0"
                                             Foreground="Green"
                                             IsSnapToTickEnabled="True"
@@ -150,7 +170,10 @@
                                              VerticalContentAlignment="Center"
                                              TextAlignment="Right"
                                              att:TextBoxEx.IsClearButtonShow="False"
-                                             Text="{Binding SelectedBlue}"/>
+                                             Text="{Binding SelectedBlue, Converter={StaticResource colorComponentConverter}}"
+                                             behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
+                                             att:TextBoxInput.FormatType="Integer"
+                                             att:TextBoxInput.IntegerDigits="3"/>
                                     <Slider Grid.Row="2" Grid.Column="2" Margin="4,0,0,0"
                                             Foreground="Blue"
                                             Style="{StaticResource colorSelectorSliderStyle}"
@@ -160,15 +183,18 @@
                                 <!-- HEX 入力 -->
                                 <Grid Grid.Row="1" Margin="0,6,0,0">
                                     <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="14"/>
+                                        <ColumnDefinition Width="28"/>
                                         <ColumnDefinition/>
                                     </Grid.ColumnDefinitions>
-                                    <TextBlock Grid.Column="0" Text="#"
+                                    <TextBlock Grid.Column="0" Text="HEX"
                                                VerticalAlignment="Center" HorizontalAlignment="Center"
-                                               FontSize="11" FontWeight="SemiBold"/>
-                                    <TextBox Grid.Column="1" Margin="2,0,0,0"
+                                               FontSize="11"/>
+                                    <TextBox x:Name="PART_HexTextBox" Grid.Column="1" Margin="2,0,0,0"
                                              VerticalContentAlignment="Center"
                                              att:TextBoxEx.IsClearButtonShow="False"
+                                             behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
+                                             att:TextBoxInput.AllowedCharTypes="AlphaNumeric"
+                                             att:TextBoxInput.AllowedChars="#"
                                              Text="{Binding HexColorText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
                                 </Grid>
 
@@ -179,7 +205,7 @@
                                         CornerRadius="2"
                                         ClipToBounds="True"
                                         MinHeight="40">
-                                    <Grid>
+                                    <Grid Background="{StaticResource transparencyCheckerBrush}">
                                         <Grid.RowDefinitions>
                                             <RowDefinition/>
                                             <RowDefinition/>
@@ -193,7 +219,7 @@
                             </Grid>
 
                             <!-- 縦区切り -->
-                            <Border Grid.Column="1" Background="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}" Margin="6,0"/>
+                            <Border Grid.Column="1" Background="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}" Width="1" HorizontalAlignment="Center"/>
 
                             <!-- 右カラム: A / S / L -->
                             <Grid Grid.Column="2">
@@ -223,21 +249,43 @@
                                 <TextBox Grid.Row="1" Grid.Column="0" Margin="1,1"
                                          HorizontalContentAlignment="Right"
                                          att:TextBoxEx.IsClearButtonShow="False"
-                                         Text="{Binding SelectedA}"/>
+                                         Text="{Binding SelectedA, Converter={StaticResource colorComponentConverter}}"
+                                         behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
+                                         att:TextBoxInput.FormatType="Integer"
+                                         att:TextBoxInput.IntegerDigits="3"/>
                                 <TextBox Grid.Row="1" Grid.Column="1" Margin="1,1"
                                          HorizontalContentAlignment="Right"
                                          att:TextBoxEx.IsClearButtonShow="False"
-                                         Text="{Binding SelectedSaturation, StringFormat='0.00'}"/>
+                                         Text="{Binding SelectedSaturation, Converter={StaticResource colorComponentConverter}}"
+                                         behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
+                                         att:TextBoxInput.FormatType="Decimal"
+                                         att:TextBoxInput.IntegerDigits="1"
+                                         att:TextBoxInput.DecimalDigits="2"/>
                                 <TextBox Grid.Row="1" Grid.Column="2" Margin="1,1"
                                          HorizontalContentAlignment="Right"
                                          att:TextBoxEx.IsClearButtonShow="False"
-                                         Text="{Binding SelectedLightness, StringFormat='0.00'}"/>
+                                         Text="{Binding SelectedLightness, Converter={StaticResource colorComponentConverter}}"
+                                         behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
+                                         att:TextBoxInput.FormatType="Decimal"
+                                         att:TextBoxInput.IntegerDigits="1"
+                                         att:TextBoxInput.DecimalDigits="2"/>
 
                                 <!-- 垂直スライダー (グラデーション背景付き) -->
-                                <!-- A -->
-                                <Slider Grid.Row="2" Grid.Column="0"
-                                        Style="{StaticResource colorSelectorVSliderStyle}"
-                                        Value="{Binding SelectedA, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                <!-- A: 市松模様 + グラデーション + スライダー -->
+                                <Grid Grid.Row="2" Grid.Column="0">
+                                    <Border Width="6" Background="{StaticResource transparencyCheckerBrush}"/>
+                                    <Border Width="6">
+                                        <Border.Background>
+                                            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                                                <GradientStop Offset="0" Color="{Binding OpaqueColor, Mode=OneWay}"/>
+                                                <GradientStop Offset="1" Color="{Binding TransparentColor, Mode=OneWay}"/>
+                                            </LinearGradientBrush>
+                                        </Border.Background>
+                                    </Border>
+                                    <Slider Foreground="#3D3D3D"
+                                            Style="{StaticResource colorSelectorVSliderStyle}"
+                                            Value="{Binding SelectedA, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+                                </Grid>
 
                                 <!-- S: グラデーション + スライダー -->
                                 <Grid Grid.Row="2" Grid.Column="1">

@@ -61,6 +61,9 @@ namespace FrostNova.Core.Wpf.Controls
 
             SetHsl();
 
+            // Text that is not a color returns to the selected color when editing ends.
+            if (GetTemplateChild("PART_HexTextBox") is TextBox hexTextBox)
+                hexTextBox.LostFocus += (_, _) => SetText();
         }
 
         /// <summary>
@@ -329,14 +332,25 @@ namespace FrostNova.Core.Wpf.Controls
                 var v = ColorHslConverter.TextToColor(value);
                 if (v != null)
                 {
-                    SelectedColor = v.Value;
+                    // Keep the typed text as it is. Rewriting it would disturb the caret and further typing.
+                    isHexTextEditing = true;
+                    try
+                    {
+                        SelectedColor = v.Value;
+                    }
+                    finally
+                    {
+                        isHexTextEditing = false;
+                    }
                 }
             }
         }
         private string _HexColorText = "";
+        private bool isHexTextEditing = false;
 
         private void SetText()
         {
+            if (isHexTextEditing) return;
             _HexColorText = ColorHslConverter.ColorToText(SelectedColor);
             OnPropertyChanged(nameof(HexColorText));
         }
@@ -346,6 +360,9 @@ namespace FrostNova.Core.Wpf.Controls
 
             OnPropertyChanged(nameof(SelectedColor));
 
+            OnPropertyChanged(nameof(SelectedA));
+            OnPropertyChanged(nameof(OpaqueColor));
+            OnPropertyChanged(nameof(TransparentColor));
             OnPropertyChanged(nameof(SelectedRed));
             OnPropertyChanged(nameof(SelectedGreen));
             OnPropertyChanged(nameof(SelectedBlue));
@@ -359,6 +376,14 @@ namespace FrostNova.Core.Wpf.Controls
 
 
         #region グラデーション
+
+        /// <summary>Gets the selected color without transparency, the upper end of the alpha gradient.</summary>
+        public Color OpaqueColor => WithAlpha(0xFF);
+
+        /// <summary>Gets the selected color fully transparent, the lower end of the alpha gradient.</summary>
+        public Color TransparentColor => WithAlpha(0x00);
+
+        private Color WithAlpha(byte alpha) => Color.FromArgb(alpha, SelectedRed, SelectedGreen, SelectedBlue);
 
         public Color ColorFF0000Brush
         {
