@@ -33,10 +33,10 @@ The point isn't "lambda mapping" (CsvHelper does that well) — it's that **one*
 
 ```
 dotnet add package FrostNova.Core.TableWork          # core: CSV / TSV / JSON / clipboard
-dotnet add package FrostNova.Core.TableWork.Excel     # optional: .xlsx in/out (NPOI, Apache-2.0)
+dotnet add package FrostNova.Core.TableWork.Excel     # optional: .xlsx in/out (NPOI, see License)
 ```
 
-The core package has **no Excel-engine dependency**. Excel I/O lives in the separate `FrostNova.Core.TableWork.Excel` package, which is built on **NPOI (Apache-2.0)** — so pulling in table handling never drags in EPPlus's non-commercial license.
+The core package has **no Excel-engine dependency**. Excel I/O lives in the separate `FrostNova.Core.TableWork.Excel` package, which is built on **NPOI** — so pulling in table handling never drags in EPPlus's non-commercial license.
 
 ## Quick start
 
@@ -141,4 +141,4 @@ Per-channel converters on each column:
 
 ## License
 
-MIT. The core package depends only on `FrostNova.Core`. The optional `FrostNova.Core.TableWork.Excel` package uses **NPOI (Apache-2.0)** — free for both non-commercial and commercial use.
+MIT. The core package depends only on `FrostNova.Core`. The optional `FrostNova.Core.TableWork.Excel` package uses **NPOI**, whose source code is Apache-2.0. Since NPOI 2.8.0, however, its NuGet binaries come with an Open Source Maintenance Fee agreement: users who use it in revenue-generating activities **and** have annual gross revenue of US$10,000 or more are required to pay a fee. See `OSMFEULA.txt` in the [NPOI package](https://www.nuget.org/packages/NPOI).

@@ -5,8 +5,8 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <Version>1.2.1</Version>
-    <Description>Excel (.xlsx) import/export for FrostNova.Core.TableWork, provided as ITableObject extension methods. Built on the Apache-2.0 NPOI backend (FrostNova.Core.ExcelWork.Npoi) so that the core TableWork package can stay free of any EPPlus (Polyform Noncommercial) dependency.</Description>
+    <Version>1.2.2</Version>
+    <Description>Excel (.xlsx) import/export for FrostNova.Core.TableWork, provided as ITableObject extension methods. Built on the NPOI backend (FrostNova.Core.ExcelWork.Npoi) so that the core TableWork package can stay free of any EPPlus (Polyform Noncommercial) dependency. NOTE: NPOI 2.8+ NuGet binaries carry a maintenance fee for revenue-generating users with annual gross revenue of US$10,000 or more; see OSMFEULA.txt in the NPOI package.</Description>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
@@ -14,8 +14,8 @@
     <ProjectReference Include="..\FrostNova.Core.ExcelWork.Npoi\FrostNova.Core.ExcelWork.Npoi.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
-    <PackageReference Include="FrostNova.Core.TableWork" Version="1.2.0" />
-    <PackageReference Include="FrostNova.Core.ExcelWork.Npoi" Version="0.0.3" />
+    <PackageReference Include="FrostNova.Core.TableWork" Version="1.2.1" />
+    <PackageReference Include="FrostNova.Core.ExcelWork.Npoi" Version="0.0.5" />
   </ItemGroup>
 
 </Project>

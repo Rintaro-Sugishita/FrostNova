@@ -16,7 +16,7 @@ namespace FrostNova.Core.TableWork.Excel
     /// <remarks>
     /// These methods used to live on <c>FrostNova.Core.TableWork.TableDataProcessor</c>. They were moved into
     /// this separate package so that the core <c>FrostNova.Core.TableWork</c> assembly no longer carries a
-    /// (transitive) dependency on an Excel engine. This package is built on the Apache-2.0 licensed NPOI backend
+    /// (transitive) dependency on an Excel engine. This package is built on the NPOI backend
     /// (<c>FrostNova.Core.ExcelWork.Npoi</c>), so consumers who only need table-like data handling can reference
     /// <c>FrostNova.Core.TableWork</c> alone without pulling in EPPlus.
     /// </remarks>

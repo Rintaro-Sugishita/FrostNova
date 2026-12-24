@@ -7,7 +7,7 @@ using NPOI.XSSF.UserModel;
 namespace FrostNova.Core.ExcelWork
 {
     /// <summary>
-    /// Entry point for reading and writing Excel (.xlsx) files via NPOI (Apache-2.0).
+    /// Entry point for reading and writing Excel (.xlsx) files via NPOI (Apache-2.0 source; the NuGet binaries have a maintenance fee agreement).
     /// A drop-in-style alternative to the EPPlus-based <c>FrostNova.Core.ExcelWork.ExcelOperator</c>
     /// that carries no non-commercial licensing restriction.
     /// Open a workbook with a constructor or <see cref="Open"/>, access sheets through the returned
