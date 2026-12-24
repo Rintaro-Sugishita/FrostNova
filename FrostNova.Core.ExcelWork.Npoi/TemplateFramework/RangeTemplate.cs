@@ -100,6 +100,10 @@ namespace FrostNova.Core.ExcelWork.TemplateFramework
         /// <summary>True when the sheet has anything below the template block.</summary>
         private bool HasContentBelowTemplate()
         {
+#if EXCELWORK_OPENXML
+            // This backend also moves merges, charts and shapes, so they count as content too.
+            return _sheet.HasContentBelow(_templateRange.ToRow);
+#else
             try
             {
                 using var used = _sheet.GetUsedRange();
@@ -111,6 +115,7 @@ namespace FrostNova.Core.ExcelWork.TemplateFramework
             {
                 return true;   // cannot tell: keep the previous (always insert) behaviour
             }
+#endif
         }
 
         public void SetValue(int relativeRow, int relativeColumn, object value, bool canOverwrite = true, string format = "", HorizontalAlignment horizontalAlignment = HorizontalAlignment.General, VerticalAlignment verticalAlignment = VerticalAlignment.Top)

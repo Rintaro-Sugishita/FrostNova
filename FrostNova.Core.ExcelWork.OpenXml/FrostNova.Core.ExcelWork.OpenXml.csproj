@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <Version>0.0.1</Version>
+    <RootNamespace>FrostNova.Core.ExcelWork</RootNamespace>
+    <AssemblyName>FrostNova.Core.ExcelWork.OpenXml</AssemblyName>
+    <PackageId>FrostNova.Core.ExcelWork.OpenXml</PackageId>
+    <DefineConstants>$(DefineConstants);EXCELWORK_OPENXML</DefineConstants>
+    <Description>Excel (.xlsx) template editing for FrostNova built directly on the Open XML SDK (MIT, no fee). Edits only the parts it is asked to edit, so charts, shapes and formatting it does not know about stay in the file. Supports editing existing charts and shapes. Cross-platform. Shares the FrostNova.Core.ExcelWork API; formulas are recalculated by Excel, not by this library.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+  </ItemGroup>
+
+  <!-- Engine-neutral sources shared with the NPOI backend, so that fixes reach both. -->
+  <ItemGroup>
+    <Compile Include="..\FrostNova.Core.ExcelWork.Npoi\Enums.cs" Link="Shared\Enums.cs" />
+    <Compile Include="..\FrostNova.Core.ExcelWork.Npoi\EnumExtensions.cs" Link="Shared\EnumExtensions.cs" />
+    <Compile Include="..\FrostNova.Core.ExcelWork.Npoi\DrawingEnums.cs" Link="Shared\DrawingEnums.cs" />
+    <Compile Include="..\FrostNova.Core.ExcelWork.Npoi\RangeValue.cs" Link="Shared\RangeValue.cs" />
+    <Compile Include="..\FrostNova.Core.ExcelWork.Npoi\TemplateFramework\*.cs" Link="Shared\TemplateFramework\%(Filename).cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FrostNova.Core.ExcelWork.OpenXml.Tests" />
+  </ItemGroup>
+
+</Project>

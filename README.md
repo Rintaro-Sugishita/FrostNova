@@ -17,6 +17,7 @@ All packages are distributed via [nuget.org](https://www.nuget.org/packages?q=Fr
 | `FrostNova.Core.ExcelWork` | net8.0-windows+ | EPPlus-based Excel file operations and template engine |
 | `FrostNova.Core.ExcelWork.Npoi` | net8.0-windows+ | Drop-in NPOI-based alternative to `FrostNova.Core.ExcelWork` (EPPlus-free — [maintenance fee may apply](#npoi-licensing)) |
 | `FrostNova.Core.ExcelWork.ClosedXml` | net8.0 / net9.0 / net10.0 | Cross-platform ClosedXML-based alternative (MIT, no fee; no images, shapes or charts) |
+| `FrostNova.Core.ExcelWork.OpenXml` | net8.0 / net9.0 / net10.0 | Cross-platform template editing directly on the Open XML SDK (MIT, no fee); edits existing charts and shapes |
 | `FrostNova.Core.Registry` | net8.0-windows+ | Windows Registry helpers (startup registration, file associations) |
 | `FrostNova.Core.NativeAOT.Abstractions` | netstandard2.0+ | Marker attributes consumed by the NativeAOT source generator |
 | `FrostNova.Scheduling.Engine` | net8.0 / net9.0 / net10.0 | BOM-based production scheduler (forward / backward) |
@@ -238,6 +239,39 @@ excel.Save();
 
 > **NPOI limitations** (throw `NotSupportedException`): column insert/delete, gradient fill/border on
 > shapes, R1C1 formulas, password-protected save.
+
+---
+
+## FrostNova.Core.ExcelWork.OpenXml
+
+Edits `.xlsx` files directly through the **Open XML SDK** (MIT, no fee). It changes only what you ask it to
+change, so charts, shapes and formatting designed in Excel stay in the file. Same namespace and API as the other
+backends — reference **only one** of them per project.
+
+```csharp
+using var excel = new ExcelOperator("template.xlsx");
+var sheet = excel.GetSheet("Report");
+sheet.InsertRow(6, 10);                             // formulas, charts and shapes in the workbook follow
+
+var chart = sheet.GetChart("SalesChart");           // the name shown in Excel's name box
+chart.Title = "Sales 2026";
+chart.SetSeriesRange(0, sheet.GetRange("B4:B18"), sheet.GetRange("A4:A18"));
+sheet.GetShape("Message").Text = "Updated";
+sheet.GetImage("Logo").Replace("logo.png");
+excel.Save();
+```
+
+For anything not wrapped, `ExcelOperator.Document`, `Sheet.WorksheetPart`, `ExcelDrawing.Element` and
+`ExcelDrawingChart.ChartPart` give access to the underlying SDK objects.
+
+> **Limitations**
+>
+> - Formulas are not evaluated. Excel calculates them when it opens the file; until then their results are empty.
+> - Formulas that spill into neighboring cells (`FILTER`, `UNIQUE`, …) can be kept from a template but not written.
+> - Not supported: password-protected save, `SetFont(Font)` and `AddImage(Bitmap)` (use `SetFontFamily` /
+>   `SetFontSize` / `SetBold` and `AddImage(Stream)`), copying sheets that contain pivot tables or slicers.
+> - Inserting or deleting cells that would tear a merged cell, table, pivot table or array formula apart throws
+>   `NotSupportedException` and changes nothing.
 
 ---
 
