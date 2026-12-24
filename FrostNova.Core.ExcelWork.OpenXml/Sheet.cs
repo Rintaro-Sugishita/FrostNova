@@ -59,8 +59,8 @@ namespace FrostNova.Core.ExcelWork
         }
 
         /// <summary>
-        /// The value of a cell. For a formula this is the result Excel last saved; it is not updated by edits made
-        /// here, and is null for formulas written or copied here.
+        /// The value of a cell. For a formula this is the last stored result; after edits call
+        /// <see cref="ExcelOperator.Calculate"/> to update it. Null when there is no result.
         /// </summary>
         public object? GetValue(int row, int column) => _sheet.GetValue(row, column);
 

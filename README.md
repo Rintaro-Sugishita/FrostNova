@@ -261,12 +261,18 @@ sheet.GetImage("Logo").Replace("logo.png");
 excel.Save();
 ```
 
+Saving an edited workbook calculates its formulas and stores the results, so other programs can read them. To read
+results before saving, call `excel.Calculate()` and then `sheet.GetValue(...)`. About 110 common functions are
+supported (`SUM`, `SUMIFS`, `VLOOKUP`, `XLOOKUP`, `INDEX`/`MATCH`, `IF`, `TEXT`, dates, …). The package does not
+depend on Windows; only `ExcelOperator.OpenExcel` needs a desktop with a spreadsheet application.
+
 For anything not wrapped, `ExcelOperator.Document`, `Sheet.WorksheetPart`, `ExcelDrawing.Element` and
 `ExcelDrawingChart.ChartPart` give access to the underlying SDK objects.
 
 > **Limitations**
 >
-> - Formulas are not evaluated. Excel calculates them when it opens the file; until then their results are empty.
+> - Formulas using functions the calculator does not know (or results that depend on Excel's language) are saved
+>   without a result and listed in `ExcelOperator.UncalculatedCells`. Excel calculates them when it opens the file.
 > - Formulas that spill into neighboring cells (`FILTER`, `UNIQUE`, …) can be kept from a template but not written.
 > - Not supported: password-protected save, `SetFont(Font)` and `AddImage(Bitmap)` (use `SetFontFamily` /
 >   `SetFontSize` / `SetBold` and `AddImage(Stream)`), copying sheets that contain pivot tables or slicers.

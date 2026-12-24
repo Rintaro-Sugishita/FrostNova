@@ -6,7 +6,7 @@ namespace FrostNova.Core.ExcelWork
     /// <summary>
     /// Entry point for editing Excel (.xlsx) files directly through the Open XML SDK (MIT).
     /// Only what you change is changed: charts, shapes and formatting this library does not know about stay in the file.
-    /// Formulas are not evaluated here; Excel recalculates them when it opens the saved file.
+    /// Formula results are calculated on save; formulas beyond the supported functions are left to Excel.
     /// Implements <see cref="IDisposable"/>; use in a <c>using</c> statement.
     /// </summary>
     public class ExcelOperator : IDisposable
@@ -169,20 +169,31 @@ namespace FrostNova.Core.ExcelWork
 
         #region book
 
-        /// <summary>When true (the default), Excel recalculates all formulas when it opens an edited file.</summary>
+        /// <summary>
+        /// When true (the default), saving an edited workbook calculates all formulas and stores the results.
+        /// When false, the results in the file stay as they are, even where they are outdated.
+        /// </summary>
         public bool IsAutoCalculate
         {
             get => _autoCalculate;
             set => _autoCalculate = value;
         }
 
-        /// <summary>Request a recalculation by Excel on open. Nothing is evaluated here.</summary>
-        public void Calculate()
-        {
-            _autoCalculate = true;
-            Book.Touch();
-        }
+        /// <summary>
+        /// Calculate all formulas now, so that <see cref="Sheet.GetValue(int, int)"/> returns current results.
+        /// See <see cref="UncalculatedCells"/> for formulas that could not be calculated.
+        /// </summary>
+        public void Calculate() => Book.Calculate();
+
+        /// <summary>
+        /// Formulas the last calculation (or save) left without a result, because they use something not supported or
+        /// depend on such a cell. Excel calculates them when it opens the file. Empty when every result was stored.
+        /// </summary>
+        public IReadOnlyList<UncalculatedCell> UncalculatedCells => Book.Uncalculated;
 
         #endregion
     }
+
+    /// <summary>A formula without a stored result, and why.</summary>
+    public sealed record UncalculatedCell(string SheetName, string Address, string Formula, string Reason);
 }

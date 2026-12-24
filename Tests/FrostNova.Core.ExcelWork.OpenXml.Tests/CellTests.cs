@@ -52,14 +52,21 @@ public sealed class CellTests : IDisposable
         Assert.Equal("B8*C8", sheet.Formula("D8"));
     }
 
-    /// <summary>After an edit Excel is asked to recalculate, and no outdated result is left for other readers.</summary>
+    /// <summary>After an edit all results are current, and Excel has no reason to recalculate.</summary>
     [Fact]
-    public void Edit_RequestsRecalculation()
+    public void Edit_StoresNewResults()
     {
         _file.EditReport(s => s.SetValue("B4", 5));
-        Assert.Empty(_file.Xml("xl/worksheets/sheet1.xml").Cell("D4").All("v"));
-        Assert.Empty(_file.Xml("xl/worksheets/sheet2.xml").Cell("B1").All("v"));
-        Assert.Equal("1", (string?)_file.Xml("xl/workbook.xml").All("calcPr").Single().Attribute("fullCalcOnLoad"));
+        var report = _file.Xml("xl/worksheets/sheet1.xml");
+        Assert.Equal("50", report.Cell("D4").All("v").Single().Value);
+        Assert.Equal("590", report.Cell("D9").All("v").Single().Value);
+        var other = _file.Xml("xl/worksheets/sheet2.xml");
+        Assert.Equal("19", other.Cell("B1").All("v").Single().Value);
+        Assert.Equal("590Report!D9", other.Cell("B2").All("v").Single().Value);
+        Assert.Equal("6", other.Cell("G1").All("v").Single().Value);
+        var calculation = _file.Xml("xl/workbook.xml").All("calcPr").Single();
+        Assert.Null(calculation.Attribute("fullCalcOnLoad"));
+        Assert.Equal("191029", (string?)calculation.Attribute("calcId"));
     }
 
     [Fact]

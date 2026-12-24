@@ -184,6 +184,20 @@ namespace FrostNova.Core.ExcelWork.Internal
             return serial is >= 0 and < 2958466 ? DateTime.FromOADate(serial) : number;
         }
 
+        /// <summary>The stored value for calculations: null, double (dates included), string, bool or an error.</summary>
+        public object? RawValue(S.Cell cell)
+        {
+            var type = cell.DataType?.Value;
+            if (type == S.CellValues.InlineString) return cell.InlineString is { } inline ? SharedStringStore.TextOf(inline) : null;
+            if (cell.CellValue?.Text is not { } raw) return null;
+            if (type == S.CellValues.SharedString) return Book.Strings[int.Parse(raw, CultureInfo.InvariantCulture)];
+            if (type == S.CellValues.String) return SharedStringStore.Decode(raw);
+            if (type == S.CellValues.Boolean) return raw is "1" or "true";
+            if (type == S.CellValues.Error) return new Calculation.ExcelError(raw);
+            if (type == S.CellValues.Date) return Calculation.Values.Serial(DateTime.Parse(raw, CultureInfo.InvariantCulture), Book.Uses1904);
+            return double.TryParse(raw, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) ? number : null;
+        }
+
         /// <summary>Remove the content of a cell, keeping its format.</summary>
         public void Clear(S.Cell cell)
         {
@@ -272,20 +286,16 @@ namespace FrostNova.Core.ExcelWork.Internal
             Book.FormulasChanged = true;
         }
 
-        /// <summary>Remove the cached results of all formulas. A missing result is recomputed; a wrong one is believed.</summary>
-        public void DropFormulaResults()
-        {
-            foreach (var (_, _, cell) in CellsIn(Everything))
-            {
-                if (cell.CellFormula == null || cell.CellValue == null) continue;
-                cell.CellValue = null;
-                cell.DataType = null;
-            }
-        }
-
         /// <summary>Turn shared formulas into ordinary ones, so that each cell can be edited on its own.</summary>
         public void Unshare()
         {
+            foreach (var (cell, text) in SharedFormulas()) cell.CellFormula = new S.CellFormula(text);
+        }
+
+        /// <summary>The cells with shared formulas, and what each one's own formula is.</summary>
+        public List<(S.Cell cell, string text)> SharedFormulas()
+        {
+            var result = new List<(S.Cell, string)>();
             var masters = new Dictionary<uint, (int row, int column, string text)>();
             var shared = CellsIn(Everything).Where(c => c.cell.CellFormula?.FormulaType?.Value == S.CellFormulaValues.Shared).ToList();
             foreach (var (row, column, cell) in shared)
@@ -297,8 +307,9 @@ namespace FrostNova.Core.ExcelWork.Internal
                 var formula = cell.CellFormula!;
                 if (formula.SharedIndex?.Value is not { } index || !masters.TryGetValue(index, out var master)) continue;
                 var text = formula.Text.Length > 0 ? formula.Text : FormulaRewriter.Translate(master.text, row - master.row, column - master.column);
-                cell.CellFormula = new S.CellFormula(text);
+                result.Add((cell, text));
             }
+            return result;
         }
 
         #endregion

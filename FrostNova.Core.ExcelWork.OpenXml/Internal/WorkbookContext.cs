@@ -65,6 +65,12 @@ namespace FrostNova.Core.ExcelWork.Internal
         public SheetContext? Find(string name)
             => _sheets.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
 
+        /// <summary>Formulas whose result was left to Excel by the last calculation.</summary>
+        public IReadOnlyList<UncalculatedCell> Uncalculated { get; private set; } = [];
+
+        /// <summary>Calculate all formulas and store their results.</summary>
+        public void Calculate() => Uncalculated = Calculation.Calculator.Run(this);
+
         #region save
 
         public void Save(string path)
@@ -75,11 +81,12 @@ namespace FrostNova.Core.ExcelWork.Internal
             foreach (var sheet in _sheets) sheet.PrepareSave();
             if (_touched && Recalculate)
             {
+                Calculate();
                 var calculation = Xml.CalculationProperties ??= new S.CalculationProperties();
-                calculation.FullCalculationOnLoad = true;
-
-                // Excel recalculates anyway, but other readers would show results from before the edit.
-                foreach (var sheet in _sheets) sheet.DropFormulaResults();
+                // With every result in place Excel has nothing to recalculate, and so nothing to ask about on closing.
+                calculation.FullCalculationOnLoad = Uncalculated.Count > 0 ? true : null;
+                // Excel also recalculates files marked as calculated by an older version than itself.
+                if (Uncalculated.Count == 0 && (calculation.CalculationId?.Value ?? 0) < 191029) calculation.CalculationId = 191029;
             }
             if (FormulasChanged && Part.CalculationChainPart is { } chain) Part.DeletePart(chain);
             Document.Save();
