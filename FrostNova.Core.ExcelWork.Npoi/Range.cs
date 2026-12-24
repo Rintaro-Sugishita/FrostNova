@@ -175,14 +175,12 @@ namespace FrostNova.Core.ExcelWork
 
         #region style
 
-        private void ApplyStyle(Action<CellStyleDescriptor> mutate)
+        // The change holds only what the caller asked for; the cache keeps everything else as is.
+        private void ApplyStyle(Action<CellStyleChange> configure)
         {
-            foreach (var cell in Cells())
-            {
-                var descriptor = _styles.DescriptorOf(cell);
-                mutate(descriptor);
-                _styles.Apply(cell, descriptor);
-            }
+            var change = new CellStyleChange();
+            configure(change);
+            foreach (var cell in Cells()) _styles.Apply(cell, change);
         }
 
         public void SetBackground(Color color) => ApplyStyle(d => d.FillRgb = ColorHelper.ToRgb(color));
@@ -197,6 +195,7 @@ namespace FrostNova.Core.ExcelWork
         {
             d.FontName = font.Name;
             d.FontSize = font.Size;
+            d.Bold = font.Bold;
             d.Italic = font.Italic;
             d.Underline = font.Underline;
             d.Strike = font.Strikeout;
@@ -229,7 +228,6 @@ namespace FrostNova.Core.ExcelWork
                 foreach (var side in Sides(position))
                 {
                     d.BorderStyles[side] = NPOI.SS.UserModel.BorderStyle.None;
-                    d.BorderColorRgb[side] = null;
                 }
             });
         }
