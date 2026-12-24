@@ -1,0 +1,235 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/ScrollViewerStyleDictionary.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+    コントロールの共通部品。色はテーマ辞書のキー(FrostNova.Brush.*)を DynamicResource で引く。
+    アプリがテーマ辞書を持たないときは ControlTheme がコントロール自身へ補う。
+    -->
+
+    <!-- 半透明色の下に敷く市松模様 -->
+    <DrawingBrush x:Key="transparencyCheckerBrush" TileMode="Tile" Viewport="0,0,8,8" ViewportUnits="Absolute">
+        <DrawingBrush.Drawing>
+            <DrawingGroup>
+                <GeometryDrawing Brush="White" Geometry="M0,0 H2 V2 H0 Z"/>
+                <GeometryDrawing Brush="#CCCCCC" Geometry="M0,0 H1 V1 H0 Z M1,1 H2 V2 H1 Z"/>
+            </DrawingGroup>
+        </DrawingBrush.Drawing>
+    </DrawingBrush>
+
+    <!-- キーボードで選んだときだけ出る枠 -->
+    <Style x:Key="commonFocusVisualStyle">
+        <Setter Property="Control.Template">
+            <Setter.Value>
+                <ControlTemplate>
+                    <Border Margin="-3" CornerRadius="6" BorderThickness="2"
+                            BorderBrush="{DynamicResource FrostNova.Brush.Accent}"/>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- ポップアップとダイアログの面。影で文字がぼけないよう、影は面と別の Border に付ける -->
+    <Style x:Key="commonSurfaceShadowStyle" TargetType="{x:Type Border}">
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}"/>
+        <Setter Property="Effect">
+            <Setter.Value>
+                <DropShadowEffect BlurRadius="12" Direction="270" Opacity="0.3" ShadowDepth="3"/>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="commonSurfaceStyle" TargetType="{x:Type Border}">
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+    </Style>
+
+    <Style x:Key="commonLabelStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.TextSub}"/>
+    </Style>
+
+    <Style x:Key="commonTextBoxStyle" TargetType="{x:Type TextBox}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.InputBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="att:TextBoxEx.IsClearButtonShow" Value="False"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TextBox}">
+                    <Border x:Name="border" CornerRadius="4"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="2,0" Padding="0" Focusable="False"
+                                      Background="Transparent"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlHoverBorder}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="commonButtonStyle" TargetType="{x:Type Button}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="MinWidth" Value="76"/>
+        <Setter Property="Height" Value="28"/>
+        <Setter Property="Padding" Value="8,0"/>
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource commonFocusVisualStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Button}">
+                    <Border x:Name="border" CornerRadius="4" Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlHoverBorder}"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="border" Property="Opacity" Value="0.7"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 確定ボタン。アクセント色は明色で濃く暗色で明るいので、文字は面の色にすると両方で読める -->
+    <Style x:Key="commonPrimaryButtonStyle" TargetType="{x:Type Button}" BasedOn="{StaticResource commonButtonStyle}">
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Surface}"/>
+    </Style>
+
+    <!-- 入力欄の枠。中に置く文字欄とボタンは枠を持たない -->
+    <Style x:Key="commonInputBorderStyle" TargetType="{x:Type Border}">
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="SnapsToDevicePixels" Value="True"/>
+    </Style>
+
+    <!-- 枠の中に置く文字欄 -->
+    <Style x:Key="commonInnerTextBoxStyle" TargetType="{x:Type TextBox}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TextBox}">
+                    <Border Background="Transparent">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="4,0" Padding="0" Focusable="False"
+                                      Background="Transparent"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 枠の中に置くボタン。文字色を薄く重ねて反応を示すので、どの配色でも見える -->
+    <Style x:Key="commonFlatButtonStyle" TargetType="{x:Type ButtonBase}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.TextSub}"/>
+        <Setter Property="FocusVisualStyle" Value="{StaticResource commonFocusVisualStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ButtonBase}">
+                    <Grid Background="Transparent">
+                        <Border x:Name="overlay" CornerRadius="3" Opacity="0"
+                                Background="{DynamicResource FrostNova.Brush.Text}"/>
+                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="overlay" Property="Opacity" Value="0.1"/>
+                        </Trigger>
+                        <Trigger Property="IsPressed" Value="True">
+                            <Setter TargetName="overlay" Property="Opacity" Value="0.2"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 上下の山形。低い欄でも欠けないように、フォントではなく図形で描く -->
+    <Style x:Key="commonChevronUpStyle" TargetType="{x:Type Path}">
+        <Setter Property="Data" Value="M0,4 L4,0 L8,4"/>
+        <Setter Property="Stroke" Value="{Binding Foreground, RelativeSource={RelativeSource AncestorType={x:Type Control}}}"/>
+        <Setter Property="StrokeThickness" Value="1.3"/>
+        <Setter Property="StrokeStartLineCap" Value="Round"/>
+        <Setter Property="StrokeEndLineCap" Value="Round"/>
+        <Setter Property="StrokeLineJoin" Value="Round"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style x:Key="commonChevronDownStyle" TargetType="{x:Type Path}" BasedOn="{StaticResource commonChevronUpStyle}">
+        <Setter Property="Data" Value="M0,0 L4,4 L8,0"/>
+    </Style>
+
+    <!-- 入力欄の右端の増減ボタン。押し続けると連続で動く -->
+    <Style x:Key="commonSpinButtonStyle" TargetType="{x:Type RepeatButton}" BasedOn="{StaticResource commonFlatButtonStyle}">
+        <Setter Property="Width" Value="22"/>
+        <Setter Property="Focusable" Value="False"/>
+    </Style>
+
+    <!-- 一覧用。CanContentScroll を中へ渡すので、項目の仮想化が効く -->
+    <Style x:Key="commonListScrollViewerStyle" TargetType="{x:Type ScrollViewer}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ScrollViewer}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter"
+                                                CanContentScroll="{TemplateBinding CanContentScroll}"/>
+                        <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Width="8" Orientation="Vertical"
+                                   Style="{StaticResource FrostNovaScrollBarStyle}"
+                                   Value="{TemplateBinding VerticalOffset}"
+                                   Maximum="{TemplateBinding ScrollableHeight}"
+                                   ViewportSize="{TemplateBinding ViewportHeight}"
+                                   Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}"/>
+                    </Grid>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

@@ -63,7 +63,7 @@ WPF-specific utilities — behaviors, value converters, view services, and attac
 
 - **Behaviors** — DataGrid (drag-row, edit-on-enter, header-click-select, paste, checkbox, column sync), TextBox (input format, select-on-focus, clear button), Window (drag-move, location memory, closing guard), ScrollViewer, DragDrop, ListBox, Canvas
 - **Converters** — 20+ `IValueConverter` implementations including `BoolToVisibilityConverter`, `EnumBoolConverter`, `EnumFlagsBoolConverter`, `ColorToSolidColorBrushConverter`, `DateTimeFormatConverter`, `InverseBoolConverter`
-- **AttachedProperties** — `TextBoxInput` (character filter, format type), `DataGridDragSource`, `DataGridColumnHeaderEx`, `ScrollViewerEx`
+- **AttachedProperties** — `TextBoxInput` (character filter, format type, minimum/maximum), `DataGridDragSource`, `DataGridColumnHeaderEx`, `ScrollViewerEx`
 - **ViewServices** — `IWindowService` / `AbstractWindowService` for dialog and window management from ViewModels
 - **Messages** — `IWpfMessageBox` / `FrostNovaMessageBox` for testable message box calls
 - **ViewModelBases** — `ViewModelBase`, `DialogWindowViewModelBase`, `ProgressWindowViewModel`
@@ -79,6 +79,8 @@ WPF-specific utilities — behaviors, value converters, view services, and attac
 <!-- TextBox that accepts only numeric input -->
 <TextBox fn:TextBoxInput.FormatType="Integer"
          fn:TextBoxInput.IntegerDigits="5"
+         fn:TextBoxInput.Minimum="0"
+         fn:TextBoxInput.Maximum="10000"
          fn:TextBoxBehaviors.EnableTextInputLimit="True" />
 ```
 
@@ -90,9 +92,9 @@ Custom WPF controls with XAML template support.
 
 **Controls**
 
-- `ColorPicker` — color selection button that opens a full `ColorSelectDialog`
+- `ColorPicker` — color selection button that opens a popup, or a `ColorSelectDialog` when `IsDialogMode` is set
 - `ColorPalette` — grid of preset swatches
-- `ColorSelector` — HSL slider-based color picker
+- `ColorSelector` — color editor with a saturation/lightness panel, hue and opacity sliders, and RGB/HSL/HEX input
 - `TimePicker` — time-of-day selection control with an inline edit box
 - `NumericUpDown` — numeric input with increment / decrement buttons
 - `FontComboBox` — font family selector pre-populated with system fonts
@@ -102,8 +104,8 @@ Custom WPF controls with XAML template support.
 xmlns:fnc="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls"
 
 <fnc:ColorPicker SelectedColor="{Binding AccentColor}" />
-<fnc:TimePicker SelectedTime="{Binding StartTime}" />
-<fnc:NumericUpDown Value="{Binding Quantity}" Minimum="0" Maximum="999" />
+<fnc:TimePicker TimeValue="{Binding StartTime, Mode=TwoWay}" />
+<fnc:NumericUpDown Value="{Binding Quantity, Mode=TwoWay}" MinimumValue="0" MaximumValue="999" />
 ```
 
 ---

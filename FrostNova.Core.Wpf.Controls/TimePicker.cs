@@ -16,6 +16,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using FrostNova.Core.Wpf.Controls.Theming;
 
 namespace FrostNova.Core.Wpf.Controls
 {
@@ -31,6 +32,8 @@ namespace FrostNova.Core.Wpf.Controls
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(TimePicker), new FrameworkPropertyMetadata(typeof(TimePicker)));
         }
+
+        public TimePicker() => ControlTheme.Follow(this);
 
         #region properties
 
@@ -266,7 +269,7 @@ namespace FrostNova.Core.Wpf.Controls
                     timePicker.SecondSpan = format;
                     return;
                 }
-                SetSecondList(timePicker, timePicker.MinuteSpan);
+                SetSecondList(timePicker, timePicker.SecondSpan);
             }
         }
 
@@ -313,30 +316,17 @@ namespace FrostNova.Core.Wpf.Controls
             return span;
         }
 
-        private static void SetMinuteList(TimePicker picker, int span)
+        private static void SetMinuteList(TimePicker picker, int span) => picker.Minutes = CreateSteps(span);
+
+        private static void SetSecondList(TimePicker picker, int span) => picker.Seconds = CreateSteps(span);
+
+        /// <summary>Lists the values from 0 to 59. A span of 0 means every value.</summary>
+        private static List<int> CreateSteps(int span)
         {
-            const int MAX = 60;
-            int currentMinute = 0;
             List<int> list = new();
-            while (currentMinute < MAX)
-            {
-                list.Add(currentMinute);
-                currentMinute += span;
-            }
-            picker.Minutes = list;
-        }
-        
-        private static void SetSecondList(TimePicker picker, int span)
-        {
-            const int MAX = 60;
-            int currentMinute = 0;
-            List<int> list = new();
-            while (currentMinute < MAX)
-            {
-                list.Add(currentMinute);
-                currentMinute += span;
-            }
-            picker.Seconds = list;
+            for (int value = 0; value < 60; value += Math.Max(1, span))
+                list.Add(value);
+            return list;
         }
 
         private static void SetHourList(TimePicker picker)
@@ -346,16 +336,8 @@ namespace FrostNova.Core.Wpf.Controls
 
         private static void SetValue(TimePicker picker)
         {
-            if (picker.HourValue.HasValue == false || picker.MinuteValue.HasValue == false)
-            {
-                return;
-            }
-            if (picker.IsShowSecond && picker.SecondValue.HasValue == false)
-            {
-                return;
-            }
-
-            var time = new TimeSpan(picker.HourValue.Value, picker.MinuteValue.Value, picker.IsShowSecond ? picker.SecondValue!.Value : 0);
+            // An empty part is shown as 00 and is accepted as such.
+            var time = new TimeSpan(picker.HourValue ?? 0, picker.MinuteValue ?? 0, picker.IsShowSecond ? picker.SecondValue ?? 0 : 0);
 
             if (picker.TimeValue is DateTime dateValue)
             {
@@ -479,14 +461,19 @@ namespace FrostNova.Core.Wpf.Controls
                         SetValue(this);
                     else
                         TimeValue = _timeValueBackup;
+
+                    // Cancelling also restores the parts, and confirming fills in the empty ones.
+                    SetHourAndMinute(this);
                     _confirmClicked = false;
                 };
             }
 
             if (okButton != null)
-                okButton.Click += (s, e) => { _confirmClicked = true; ClosePopup(); };
+                okButton.Click += (s, e) => Confirm();
             if (cancelButton != null)
                 cancelButton.Click += (s, e) => ClosePopup();
+            if (toggleButton != null && GetTemplateChild("PART_popup") is Popup { Child: { } content } popup)
+                PopupKeyboard.Enable(popup, content, toggleButton, Confirm);
         }
 
         private void OnOwnerPreviewMouseDown(object sender, MouseButtonEventArgs e)
@@ -497,6 +484,12 @@ namespace FrostNova.Core.Wpf.Controls
             var popupChild = (GetTemplateChild("PART_popup") as Popup)?.Child as DependencyObject;
             if (popupChild != null && IsWithin(e.OriginalSource as DependencyObject, popupChild))
                 return;
+            ClosePopup();
+        }
+
+        private void Confirm()
+        {
+            _confirmClicked = true;
             ClosePopup();
         }
 
@@ -547,6 +540,19 @@ namespace FrostNova.Core.Wpf.Controls
                     StepDrum(valueProp, rows, e.Delta > 0 ? 1 : -1);
                     e.Handled = true;
                 };
+                container.MouseLeftButtonDown += (s, e) => container.Focus();
+                container.KeyDown += (s, e) =>
+                {
+                    switch (e.Key)
+                    {
+                        case Key.Up: StepDrum(valueProp, rows, 1); break;
+                        case Key.Down: StepDrum(valueProp, rows, -1); break;
+                        case Key.Right: container.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)); break;
+                        case Key.Left: container.MoveFocus(new TraversalRequest(FocusNavigationDirection.Previous)); break;
+                        default: return;
+                    }
+                    e.Handled = true;
+                };
             }
 
             // 上下の行をクリックするとその値が中央に来る（上=大きい値 / 下=小さい値）。
@@ -573,35 +579,29 @@ namespace FrostNova.Core.Wpf.Controls
         {
             var items = GetItems(valueProp);
             if (items.Count == 0) return;
-            int currentVal = (GetValue(valueProp) as int?) ?? 0;
-            int idx = items.IndexOf(currentVal);
-            if (idx < 0) idx = 0;
-            int nextIdx = (idx + delta + items.Count) % items.Count;
-            SetValue(valueProp, items[nextIdx]);
-            RefreshDrumDisplay(items, nextIdx, rows);
+            SetValue(valueProp, GetNeighbor(items, (GetValue(valueProp) as int?) ?? 0, delta));
+            UpdateDrumDisplay(valueProp, rows);
         }
+
+        /// <summary>
+        /// Gets the next larger or smaller item and wraps around at the ends. The current value itself may lie between
+        /// two items, such as 7 minutes with a span of 5.
+        /// </summary>
+        private static int GetNeighbor(IList<int> items, int current, int delta)
+            => delta > 0
+                ? items.Where(item => item > current).DefaultIfEmpty(items[0]).First()
+                : items.Where(item => item < current).DefaultIfEmpty(items[^1]).Last();
 
         private void UpdateDrumDisplay(DependencyProperty valueProp, TextBlock?[] rows)
         {
             var items = GetItems(valueProp);
-            int currentVal = (GetValue(valueProp) as int?) ?? 0;
-            int idx = items.IndexOf(currentVal);
-            if (idx < 0) idx = 0;
-            RefreshDrumDisplay(items, idx, rows);
-        }
+            if (items.Count == 0) return;
+            int current = (GetValue(valueProp) as int?) ?? 0;
 
-        private static void RefreshDrumDisplay(IList<int> items, int centerIdx, TextBlock?[] rows)
-        {
-            int count = items.Count;
-            if (count == 0) return;
+            // 上が大きい値、下が小さい値。
+            int[] values = [GetNeighbor(items, current, 1), current, GetNeighbor(items, current, -1)];
             for (int i = 0; i < 3; i++)
-            {
-                int offset = 1 - i;  // 上(+1/大), 中央(0), 下(-1/小)
-                int idx = ((centerIdx + offset) % count + count) % count;
-                if (rows[i] != null) rows[i]!.Text = items[idx].ToString("D2");
-            }
+                if (rows[i] is { } row) row.Text = values[i].ToString("D2");
         }
-
-
     }
 }

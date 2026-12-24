@@ -9,6 +9,7 @@ using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media;
 using FrostNova.Core.Common;
+using FrostNova.Core.Wpf.Controls.Theming;
 
 namespace FrostNova.Core.Wpf.Controls
 {
@@ -20,6 +21,7 @@ namespace FrostNova.Core.Wpf.Controls
         }
         public FontComboBox()
         {
+            ControlTheme.Follow(this);
             FontFamilies = new NotifyCollection<FontFamily>();
 
             FontFamilies.AddRange(GetFontList());
@@ -81,7 +83,7 @@ namespace FrostNova.Core.Wpf.Controls
         /// <returns></returns>
         private ICollection<FontFamily> GetFontList()
         {
-            return Fonts.SystemFontFamilies;
+            return Fonts.SystemFontFamilies.OrderBy(font => font.Source, StringComparer.CurrentCultureIgnoreCase).ToList();
         }
     }
 }

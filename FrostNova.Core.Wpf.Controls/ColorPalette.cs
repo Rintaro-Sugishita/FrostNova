@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.Input;
 using FrostNova.Core.PathHelpers;
+using FrostNova.Core.Wpf.Controls.Theming;
 using FrostNova.Core.Wpf.Converters;
 using System;
 using System.Collections.Generic;
@@ -53,6 +54,11 @@ namespace FrostNova.Core.Wpf.Controls
         static ColorPalette()
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(ColorPalette), new FrameworkPropertyMetadata(typeof(ColorPalette)));
+        }
+
+        public ColorPalette()
+        {
+            ControlTheme.Follow(this);
         }
 
 

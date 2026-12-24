@@ -1,4 +1,5 @@
 ﻿using FrostNova.Core.Wpf.Controls.Dialogs;
+using FrostNova.Core.Wpf.Controls.Theming;
 using FrostNova.Core.Wpf.Controls.ViewModels;
 using System;
 using System.Collections.Generic;
@@ -8,7 +9,9 @@ using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Threading;
 
 namespace FrostNova.Core.Wpf.Controls
 {
@@ -23,6 +26,11 @@ namespace FrostNova.Core.Wpf.Controls
         static ColorPicker()
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(ColorPicker), new FrameworkPropertyMetadata(typeof(ColorPicker)));
+        }
+
+        public ColorPicker()
+        {
+            ControlTheme.Follow(this);
         }
 
         /// <summary>Gets or sets the color confirmed by the user.</summary>
@@ -174,23 +182,9 @@ namespace FrostNova.Core.Wpf.Controls
             var okButton = GetTemplateChild("PART_OK") as Button;
             if (toggleButton != null && okButton != null)
             {
-                okButton.Click += (sender, e) =>
-                {
-
-                    //保存
-
-                    SetColor(this);
-                    toggleButton.IsChecked = false;
-                    if (SelectedColor != null)
-                    {
-                        var recentColors = SetRecentlyUsedColorsFunc?.Invoke() ?? ColorSelectDialogViewModel.ReadColor();
-
-                        // Arrays and other fixed collections cannot be inserted into.
-                        RecentlyUsedColors = recentColors.IsReadOnly ? new List<Color>(recentColors) : recentColors;
-                        RecentlyUsedColors.Insert(0, SelectedColor.Value);
-                        ColorSelectDialogViewModel.SaveColor(RecentlyUsedColors.Distinct().ToList());
-                    }
-                };
+                okButton.Click += (_, _) => Confirm(toggleButton);
+                if (GetTemplateChild("PART_popup") is Popup popup && popup.Child is { } content)
+                    PopupKeyboard.Enable(popup, content, toggleButton, () => Confirm(toggleButton), () => !IsDialogMode);
                 toggleButton.Checked += (sender, e) =>
                 {
                     if (IsDialogMode)
@@ -211,6 +205,21 @@ namespace FrostNova.Core.Wpf.Controls
                 };
 
             }
+        }
+
+        /// <summary>Accepts the color of the popup, closes it and adds the color to the recently used ones.</summary>
+        private void Confirm(ToggleButton toggleButton)
+        {
+            SetColor(this);
+            toggleButton.IsChecked = false;
+            if (SelectedColor == null) return;
+
+            var recentColors = SetRecentlyUsedColorsFunc?.Invoke() ?? ColorSelectDialogViewModel.ReadColor();
+
+            // Arrays and other fixed collections cannot be inserted into.
+            RecentlyUsedColors = recentColors.IsReadOnly ? new List<Color>(recentColors) : recentColors;
+            RecentlyUsedColors.Insert(0, SelectedColor.Value);
+            ColorSelectDialogViewModel.SaveColor(RecentlyUsedColors.Distinct().ToList());
         }
 
 

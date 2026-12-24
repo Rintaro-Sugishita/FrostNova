@@ -2,6 +2,10 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:sys="clr-namespace:System;assembly=mscorlib"
                     xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf;component/Resources/Converters.xaml" />
+    </ResourceDictionary.MergedDictionaries>
 
     <x:Array Type="Color" x:Key="foregroundList">
         <Color>Black</Color>
@@ -31,57 +35,46 @@
         <Color>#B56BFF</Color>
     </x:Array>
 
-    <!-- ListBoxItem: 選択ハイライトを除去してスウォッチだけ表示 -->
-    <Style x:Key="colorSwatchItemStyle" TargetType="ListBoxItem">
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="Margin" Value="0"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="ListBoxItem">
-                    <ContentPresenter/>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <Style TargetType="{x:Type ListBox}" x:Key="selectColorListBox">
-        <Setter Property="BorderThickness" Value="0"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled"/>
-        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Disabled"/>
-        <Setter Property="ItemContainerStyle" Value="{StaticResource colorSwatchItemStyle}"/>
+    <!-- 色見本の並び。Tab では 1 か所だけ止まり、中は矢印キーで移動する -->
+    <Style x:Key="colorSwatchListStyle" TargetType="{x:Type ItemsControl}">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="KeyboardNavigation.TabNavigation" Value="Once"/>
+        <Setter Property="KeyboardNavigation.DirectionalNavigation" Value="Contained"/>
         <Setter Property="ItemsPanel">
             <Setter.Value>
                 <ItemsPanelTemplate>
-                    <WrapPanel Orientation="Horizontal"/>
+                    <UniformGrid Columns="11"/>
                 </ItemsPanelTemplate>
             </Setter.Value>
         </Setter>
         <Setter Property="ItemTemplate">
             <Setter.Value>
                 <DataTemplate DataType="{x:Type Color}">
-                    <Button Margin="1"
+                    <Button Margin="2" HorizontalAlignment="Center"
+                            ToolTip="{Binding Converter={StaticResource colorTextConverter}, Mode=OneWay}"
+                            AutomationProperties.Name="{Binding Converter={StaticResource colorTextConverter}, Mode=OneWay}"
                             Command="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:ColorPalette}}, Path=SelectColorCommand}"
                             CommandParameter="{Binding}">
                         <Button.Style>
                             <Style TargetType="{x:Type Button}">
+                                <Setter Property="OverridesDefaultStyle" Value="True"/>
+                                <Setter Property="FocusVisualStyle" Value="{StaticResource commonFocusVisualStyle}"/>
                                 <Setter Property="Template">
                                     <Setter.Value>
                                         <ControlTemplate TargetType="{x:Type Button}">
-                                            <Border x:Name="swatchBorder"
-                                                    Width="18" Height="18"
-                                                    CornerRadius="2"
-                                                    BorderThickness="1"
-                                                    BorderBrush="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}">
-                                                <Border.Background>
-                                                    <SolidColorBrush Color="{Binding}"/>
-                                                </Border.Background>
-                                            </Border>
+                                            <Grid Width="20" Height="20">
+                                                <Border CornerRadius="4" Background="{StaticResource transparencyCheckerBrush}"/>
+                                                <Border x:Name="swatchBorder" CornerRadius="4" BorderThickness="1"
+                                                        BorderBrush="{DynamicResource FrostNova.Brush.ControlBorder}">
+                                                    <Border.Background>
+                                                        <SolidColorBrush Color="{Binding Mode=OneWay}"/>
+                                                    </Border.Background>
+                                                </Border>
+                                            </Grid>
                                             <ControlTemplate.Triggers>
                                                 <Trigger Property="IsMouseOver" Value="True">
                                                     <Setter TargetName="swatchBorder" Property="BorderBrush"
-                                                            Value="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"/>
+                                                            Value="{DynamicResource FrostNova.Brush.Accent}"/>
                                                     <Setter TargetName="swatchBorder" Property="BorderThickness" Value="2"/>
                                                 </Trigger>
                                             </ControlTemplate.Triggers>
@@ -97,21 +90,20 @@
     </Style>
 
     <Style TargetType="{x:Type local:ColorPalette}" x:Key="defaultColorPaletteStyle">
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}"/>
+        <Setter Property="Padding" Value="10,10,10,0"/>
+        <Setter Property="Focusable" Value="False"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:ColorPalette}">
                     <!-- 余白は Padding で取り、背景を端まで塗る -->
-                    <Border Background="{TemplateBinding Background}" Padding="8,6,8,4">
-                    <StackPanel>
-                        <ListBox ItemsSource="{StaticResource foregroundList}" Style="{StaticResource selectColorListBox}"/>
-                        <ListBox ItemsSource="{StaticResource backgroundList}" Style="{StaticResource selectColorListBox}" Margin="0,2,0,0"/>
-                        <Border Height="1" Background="{DynamicResource {x:Static SystemColors.ControlLightBrushKey}}" Margin="0,5,0,3"/>
-                        <TextBlock Text="最近使用"
-                                   FontSize="10"
-                                   Foreground="{DynamicResource {x:Static SystemColors.GrayTextBrushKey}}"
-                                   Margin="0,0,0,2"/>
-                        <ListBox ItemsSource="{TemplateBinding RecentlyUsedColors}" Style="{StaticResource selectColorListBox}" MinHeight="20"/>
-                    </StackPanel>
+                    <Border Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                        <StackPanel>
+                            <ItemsControl ItemsSource="{StaticResource foregroundList}" Style="{StaticResource colorSwatchListStyle}"/>
+                            <ItemsControl ItemsSource="{StaticResource backgroundList}" Style="{StaticResource colorSwatchListStyle}"/>
+                            <TextBlock Text="最近使用" Margin="2,6,0,2" Style="{StaticResource commonLabelStyle}"/>
+                            <ItemsControl ItemsSource="{TemplateBinding RecentlyUsedColors}" Style="{StaticResource colorSwatchListStyle}" MinHeight="24"/>
+                        </StackPanel>
                     </Border>
                 </ControlTemplate>
             </Setter.Value>

@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -12,6 +13,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using FrostNova.Core.Wpf.Controls.Theming;
 
 namespace FrostNova.Core.Wpf.Controls
 {
@@ -26,6 +28,8 @@ namespace FrostNova.Core.Wpf.Controls
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(NumericUpDown), new FrameworkPropertyMetadata(typeof(NumericUpDown)));
         }
+
+        public NumericUpDown() => ControlTheme.Follow(this);
 
 
         public override void EndInit()
@@ -226,8 +230,8 @@ namespace FrostNova.Core.Wpf.Controls
             base.OnApplyTemplate();
 
             var textBox = GetTemplateChild("PART_numTextBox") as TextBox;
-            var upButton = GetTemplateChild("PART_upButton") as Button;
-            var downButton = GetTemplateChild("PART_downButton") as Button;
+            var upButton = GetTemplateChild("PART_upButton") as ButtonBase;
+            var downButton = GetTemplateChild("PART_downButton") as ButtonBase;
 
             if (upButton != null) upButton.Click += UpButton_Click;
             if (downButton != null) downButton.Click += DownButton_Click;
