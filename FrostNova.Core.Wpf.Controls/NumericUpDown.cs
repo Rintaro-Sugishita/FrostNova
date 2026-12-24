@@ -100,17 +100,17 @@ namespace FrostNova.Core.Wpf.Controls
             set => SetValue(IncrementValueProperty, value);
         }
         private static DependencyProperty IncrementValueProperty = DependencyProperty.Register("IncrementValue", typeof(decimal), typeof(NumericUpDown), new PropertyMetadata(1M));
-        public int CtrlIncrement
+        public decimal CtrlIncrement
         {
-            get => (int)GetValue(CtrlIncrementProperty);
+            get => (decimal)GetValue(CtrlIncrementProperty);
             set => SetValue(CtrlIncrementProperty, value);
 
         }
         public static readonly DependencyProperty CtrlIncrementProperty = DependencyProperty.Register(nameof(CtrlIncrement), typeof(decimal), typeof(NumericUpDown), new PropertyMetadata(3M));
 
-        public int ShiftIncrement
+        public decimal ShiftIncrement
         {
-            get => (int)GetValue(ShiftIncrementProperty);
+            get => (decimal)GetValue(ShiftIncrementProperty);
             set => SetValue(ShiftIncrementProperty, value);
         }
         public static readonly DependencyProperty ShiftIncrementProperty = DependencyProperty.Register(nameof(ShiftIncrement), typeof(decimal), typeof(NumericUpDown), new PropertyMetadata(0M));
@@ -234,6 +234,7 @@ namespace FrostNova.Core.Wpf.Controls
             if (textBox != null)
             {
                 textBox.PreviewKeyDown += TextBox_PreviewKeyDown;
+                textBox.LostFocus += (_, _) => ClampValue();
             }
 
         }
@@ -282,6 +283,10 @@ namespace FrostNova.Core.Wpf.Controls
                 ButtonClick(false);
                 e.Handled = true;
             }
+            else if (e.Key == Key.Enter)
+            {
+                ClampValue();
+            }
             else
             {
                 KeyDownExecute(e);
@@ -293,9 +298,21 @@ namespace FrostNova.Core.Wpf.Controls
         {
         }
 
+        /// <summary>Moves a typed value back into the range of MinimumValue and MaximumValue.</summary>
+        private void ClampValue()
+        {
+            var clamped = Math.Max(MinimumValue, Math.Min(MaximumValue, Value));
+            if (clamped != Value)
+                SetCurrentValue(ValueProperty, clamped);
+        }
+
         private void ButtonClick(bool up)
         {
             if (IsReadOnly) { return; }
+
+            // Count from the text being edited, not from the value before editing.
+            (GetTemplateChild("PART_numTextBox") as TextBox)?.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            ClampValue();
             int sign = (up ? 1 : -1);
 
             decimal inc = IncrementValue;
@@ -335,25 +352,11 @@ namespace FrostNova.Core.Wpf.Controls
                 {
                     if (WrapValue)
                     {
-                        Value = GetActualMaxValue(inc);
+                        Value = MaximumValue;
                     }
                 }
 
             }
-
-        }
-
-        private decimal GetActualMaxValue(decimal inc)
-        {
-            decimal val = 0;
-            if (val < MaximumValue)
-            {
-                val += inc;
-            }
-
-            val -= inc;
-
-            return val;
 
         }
 
