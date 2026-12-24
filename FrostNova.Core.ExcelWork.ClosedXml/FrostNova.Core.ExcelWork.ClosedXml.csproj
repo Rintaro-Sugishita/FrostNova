@@ -9,7 +9,7 @@
     <RootNamespace>FrostNova.Core.ExcelWork</RootNamespace>
     <AssemblyName>FrostNova.Core.ExcelWork.ClosedXml</AssemblyName>
     <PackageId>FrostNova.Core.ExcelWork.ClosedXml</PackageId>
-    <Description>ClosedXML (MIT) based cross-platform Excel (.xlsx) read/write for FrostNova. Runs on net8.0 without System.Drawing.Common or a -windows TFM. Images, shapes and charts are not supported. A drop-in replacement for FrostNova.Core.ExcelWork.Npoi sharing the same public API surface, with no commercial-use restriction (unlike EPPlus or NPOI's image stack).</Description>
+    <Description>ClosedXML (MIT) based cross-platform Excel (.xlsx) read/write for FrostNova. Runs on net8.0 without System.Drawing.Common or a -windows TFM. Images, shapes and charts are not supported. A drop-in replacement for FrostNova.Core.ExcelWork.Npoi sharing the same public API surface, with no commercial-use restriction or maintenance fee (unlike EPPlus, or the NPOI 2.8+ NuGet binaries).</Description>
   </PropertyGroup>
 
   <ItemGroup>

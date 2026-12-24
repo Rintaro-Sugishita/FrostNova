@@ -13,9 +13,10 @@ All packages are distributed via [nuget.org](https://www.nuget.org/packages?q=Fr
 | `FrostNova.Core.Wpf` | net8.0-windows+ | WPF behaviors, converters, view services, and attached properties |
 | `FrostNova.Core.Wpf.Controls` | net8.0-windows+ | Custom WPF controls (ColorPicker, TimePicker, NumericUpDown, …) |
 | `FrostNova.Core.TableWork` | net8.0-windows+ | Tabular data abstraction with CSV / clipboard / JSON I/O (no Excel-engine dependency) |
-| `FrostNova.Core.TableWork.Excel` | net8.0-windows+ | Excel (.xlsx) I/O for TableWork as `ITableObject` extension methods (NPOI, Apache-2.0) |
+| `FrostNova.Core.TableWork.Excel` | net8.0-windows+ | Excel (.xlsx) I/O for TableWork as `ITableObject` extension methods (NPOI — [maintenance fee may apply](#npoi-licensing)) |
 | `FrostNova.Core.ExcelWork` | net8.0-windows+ | EPPlus-based Excel file operations and template engine |
-| `FrostNova.Core.ExcelWork.Npoi` | net8.0-windows+ | Drop-in NPOI-based alternative to `FrostNova.Core.ExcelWork` (Apache-2.0; EPPlus-free) |
+| `FrostNova.Core.ExcelWork.Npoi` | net8.0-windows+ | Drop-in NPOI-based alternative to `FrostNova.Core.ExcelWork` (EPPlus-free — [maintenance fee may apply](#npoi-licensing)) |
+| `FrostNova.Core.ExcelWork.ClosedXml` | net8.0 / net9.0 / net10.0 | Cross-platform ClosedXML-based alternative (MIT, no fee; no images, shapes or charts) |
 | `FrostNova.Core.Registry` | net8.0-windows+ | Windows Registry helpers (startup registration, file associations) |
 | `FrostNova.Core.NativeAOT.Abstractions` | netstandard2.0+ | Marker attributes consumed by the NativeAOT source generator |
 | `FrostNova.Scheduling.Engine` | net8.0 / net9.0 / net10.0 | BOM-based production scheduler (forward / backward) |
@@ -138,7 +139,7 @@ string json = TableDataProcessor.ToJson(table, indented: true);
 ## FrostNova.Core.TableWork.Excel
 
 Excel (.xlsx) import/export for `TableWork`, provided as `ITableObject` extension methods and built
-on **NPOI (Apache-2.0)**. Kept separate so table handling never pulls in an Excel engine (or EPPlus's
+on **NPOI** ([licensing note](#npoi-licensing)). Kept separate so table handling never pulls in an Excel engine (or EPPlus's
 non-commercial license). Import maps columns **by header name**, so it tolerates reordered / extra columns.
 
 ```csharp
@@ -204,8 +205,24 @@ excel.Save();
 
 ## FrostNova.Core.ExcelWork.Npoi
 
-A **drop-in alternative** to `FrostNova.Core.ExcelWork`, built on **NPOI (Apache-2.0)** instead of
-EPPlus — so both non-commercial and commercial use are free, with no startup license declaration.
+A **drop-in alternative** to `FrostNova.Core.ExcelWork`, built on **NPOI** instead of
+EPPlus, with no startup license declaration.
+
+<a id="npoi-licensing"></a>
+
+> ### ⚠️ NPOI licensing — read before commercial use
+>
+> NPOI's **source code** is Apache-2.0. Since **2.8.0**, however, the **NuGet binaries** (which this
+> package depends on) come with an Open Source Maintenance Fee agreement:
+>
+> - The fee applies to users who use NPOI in **revenue-generating activities** *and* have **annual gross
+>   revenue of US$10,000 or more**. Everyone else is exempt.
+> - The agreement does not cover binaries you compile yourself from the Apache-2.0 source.
+>
+> The authoritative text is `OSMFEULA.txt` inside the [NPOI package](https://www.nuget.org/packages/NPOI).
+> `FrostNova.Core.TableWork.Excel` is built on this package, so the same applies there.
+> If you need a fee-free option and can do without images, shapes and charts, use
+> `FrostNova.Core.ExcelWork.ClosedXml` (ClosedXML, MIT).
 
 The public API (`ExcelOperator`, `Sheet`, `Range`, drawings/charts, `TemplateFramework`) shares the
 **same namespace** `FrostNova.Core.ExcelWork` as the EPPlus version, so migrating is a matter of

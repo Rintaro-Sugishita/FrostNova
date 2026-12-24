@@ -9,7 +9,7 @@
     <RootNamespace>FrostNova.Core.ExcelWork</RootNamespace>
     <AssemblyName>FrostNova.Core.ExcelWork.Npoi</AssemblyName>
     <PackageId>FrostNova.Core.ExcelWork.Npoi</PackageId>
-    <Description>NPOI-based Excel (.xlsx) read/write helpers for FrostNova. A drop-in-style alternative to FrostNova.Core.ExcelWork that avoids EPPlus (Polyform Noncommercial) — NPOI is licensed under Apache-2.0, so both non-commercial and commercial use are free.</Description>
+    <Description>NPOI-based Excel (.xlsx) read/write helpers for FrostNova. A drop-in-style alternative to FrostNova.Core.ExcelWork that avoids EPPlus (Polyform Noncommercial). NOTE: NPOI source code is Apache-2.0, but since 2.8.0 its NuGet binaries carry an Open Source Maintenance Fee agreement: users who use it in revenue-generating activities and have annual gross revenue of US$10,000 or more are required to pay a fee. See OSMFEULA.txt in the NPOI package. For a fee-free option see FrostNova.Core.ExcelWork.ClosedXml (MIT).</Description>
   </PropertyGroup>
 
   <ItemGroup>
