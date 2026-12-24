@@ -12,6 +12,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="FrostNova.Core.WpfTest" />
+  </ItemGroup>
+
+  <ItemGroup>
     <Compile Remove="Messages\MessageBoxWindowArgs.cs" />
   </ItemGroup>
 

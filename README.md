@@ -77,7 +77,9 @@ WPF-specific utilities — behaviors, value converters, view services, and attac
 </DataGrid>
 
 <!-- TextBox that accepts only numeric input -->
-<TextBox fn:TextBoxInput.InputFormat="Numeric" />
+<TextBox fn:TextBoxInput.FormatType="Integer"
+         fn:TextBoxInput.IntegerDigits="5"
+         fn:TextBoxBehaviors.EnableTextInputLimit="True" />
 ```
 
 ---
