@@ -5,7 +5,7 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-    <Version>0.0.11</Version>
+    <Version>0.0.12</Version>
     <Description>EPPlus-based Excel (.xlsx) read/write helpers for FrostNova. NOTE: this package is MIT-licensed but depends on EPPlus, which is licensed under the Polyform Noncommercial License 1.0.0 (v5+). Non-commercial use is free; commercial use requires a paid EPPlus commercial license. The MIT license covers FrostNova's own code only and does not grant any right to use EPPlus. The consuming application must declare its EPPlus license once at startup (e.g. ExcelPackage.License.SetNonCommercialPersonal / SetCommercial). See https://epplussoftware.com/developers/licenseexception</Description>
     <PackageReleaseNotes>Depends on EPPlus (Polyform Noncommercial License) — commercial use requires a paid EPPlus commercial license. EPPlus license must be declared by the consuming application at startup.</PackageReleaseNotes>
   </PropertyGroup>
@@ -13,14 +13,14 @@
   <ItemGroup>
     <PackageReference Include="EPPlus" Version="8.6.2" />
     <PackageReference Include="System.Drawing.Common" Version="10.0.10" />
-    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.10" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(Configuration)' == 'Debug'">
     <ProjectReference Include="..\FrostNova.Core\FrostNova.Core.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
-    <PackageReference Include="FrostNova.Core" Version="1.1.2" />
+    <PackageReference Include="FrostNova.Core" Version="1.1.6" />
   </ItemGroup>
 
 </Project>

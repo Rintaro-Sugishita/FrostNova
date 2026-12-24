@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
     <UseWPF>true</UseWPF>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
-      <Version>1.2.0</Version>
+      <Version>1.2.1</Version>
       <PackageReadmeFile>readme.md</PackageReadmeFile>
   </PropertyGroup>
 
@@ -14,7 +14,7 @@
     <ProjectReference Include="..\FrostNova.Core\FrostNova.Core.csproj" />
   </ItemGroup>
   <ItemGroup Condition="'$(Configuration)' != 'Debug'">
-    <PackageReference Include="FrostNova.Core" Version="1.1.2" />
+    <PackageReference Include="FrostNova.Core" Version="1.1.6" />
   </ItemGroup>
     <ItemGroup>
         <None Include="readme.md">
