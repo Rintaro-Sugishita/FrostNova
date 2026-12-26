@@ -101,7 +101,7 @@
                         <StackPanel>
                             <ItemsControl ItemsSource="{StaticResource foregroundList}" Style="{StaticResource colorSwatchListStyle}"/>
                             <ItemsControl ItemsSource="{StaticResource backgroundList}" Style="{StaticResource colorSwatchListStyle}"/>
-                            <TextBlock Text="最近使用" Margin="2,6,0,2" Style="{StaticResource commonLabelStyle}"/>
+                            <TextBlock Text="{x:Static local:ControlText.Recent}" Margin="2,6,0,2" Style="{StaticResource commonLabelStyle}"/>
                             <ItemsControl ItemsSource="{TemplateBinding RecentlyUsedColors}" Style="{StaticResource colorSwatchListStyle}" MinHeight="24"/>
                         </StackPanel>
                     </Border>

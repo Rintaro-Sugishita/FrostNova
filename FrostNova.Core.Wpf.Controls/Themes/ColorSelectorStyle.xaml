@@ -34,7 +34,7 @@
                             <local:SaturationLightnessPanel HueColor="{Binding HueColor, Mode=OneWay}"
                                                             Saturation="{Binding SelectedSaturation}"
                                                             Lightness="{Binding SelectedLightness}"
-                                                            AutomationProperties.Name="彩度と明度"
+                                                            AutomationProperties.Name="{x:Static local:ControlText.SaturationAndLightness}"
                                                             FocusVisualStyle="{StaticResource commonFocusVisualStyle}"/>
 
                             <!-- 色相・不透明度と、新旧の色 -->
@@ -45,7 +45,7 @@
                                 </Grid.ColumnDefinitions>
                                 <StackPanel Margin="0,0,12,0">
                                     <Slider x:Name="gradientSlider" Maximum="360"
-                                            AutomationProperties.Name="色相"
+                                            AutomationProperties.Name="{x:Static local:ControlText.Hue}"
                                             Style="{StaticResource colorSliderStyle}"
                                             Value="{Binding SelectedHue, UpdateSourceTrigger=PropertyChanged}">
                                         <Slider.Foreground>
@@ -64,7 +64,7 @@
                                         </Slider.Background>
                                     </Slider>
                                     <Slider Margin="0,4,0,0" Maximum="255"
-                                            AutomationProperties.Name="不透明度"
+                                            AutomationProperties.Name="{x:Static local:ControlText.Opacity}"
                                             Style="{StaticResource colorSliderStyle}"
                                             Value="{Binding SelectedA, UpdateSourceTrigger=PropertyChanged}">
                                         <Slider.Foreground>
@@ -86,9 +86,9 @@
                                             <ColumnDefinition/>
                                             <ColumnDefinition/>
                                         </Grid.ColumnDefinitions>
-                                        <Border CornerRadius="6,0,0,6" ToolTip="元の色"
+                                        <Border CornerRadius="6,0,0,6" ToolTip="{x:Static local:ControlText.OldColor}"
                                                 Background="{Binding OldColor, Converter={StaticResource colorToSolidBrushConverter}, ConverterParameter=Colors.Transparent}"/>
-                                        <Border Grid.Column="1" CornerRadius="0,6,6,0" ToolTip="選択中の色"
+                                        <Border Grid.Column="1" CornerRadius="0,6,6,0" ToolTip="{x:Static local:ControlText.NewColor}"
                                                 Background="{Binding SelectedColor, Converter={StaticResource colorToSolidBrushConverter}, ConverterParameter=Colors.Transparent}"/>
                                     </Grid>
                                     <Border CornerRadius="6" BorderThickness="1" IsHitTestVisible="False"
@@ -123,7 +123,7 @@
                                 </DockPanel>
                                 <TextBlock Grid.Row="0" Grid.Column="4" Text="S" Margin="8,0,0,0" Style="{StaticResource commonLabelStyle}"/>
                                 <TextBox Grid.Row="0" Grid.Column="5" Style="{StaticResource commonTextBoxStyle}"
-                                         TextAlignment="Right" AutomationProperties.Name="彩度"
+                                         TextAlignment="Right" AutomationProperties.Name="{x:Static local:ControlText.Saturation}"
                                          Text="{Binding SelectedSaturation, Converter={StaticResource colorComponentConverter}}"
                                          behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
                                          att:TextBoxInput.FormatType="Decimal"
@@ -131,7 +131,7 @@
                                          att:TextBoxInput.DecimalDigits="2"/>
                                 <TextBlock Grid.Row="0" Grid.Column="6" Text="L" Margin="8,0,0,0" Style="{StaticResource commonLabelStyle}"/>
                                 <TextBox Grid.Row="0" Grid.Column="7" Style="{StaticResource commonTextBoxStyle}"
-                                         TextAlignment="Right" AutomationProperties.Name="明度"
+                                         TextAlignment="Right" AutomationProperties.Name="{x:Static local:ControlText.Lightness}"
                                          Text="{Binding SelectedLightness, Converter={StaticResource colorComponentConverter}}"
                                          behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
                                          att:TextBoxInput.FormatType="Decimal"
@@ -139,28 +139,28 @@
                                          att:TextBoxInput.DecimalDigits="2"/>
                                 <TextBlock Grid.Row="1" Grid.Column="0" Text="R" Style="{StaticResource commonLabelStyle}"/>
                                 <TextBox Grid.Row="1" Grid.Column="1" Style="{StaticResource commonTextBoxStyle}"
-                                         TextAlignment="Right" AutomationProperties.Name="赤"
+                                         TextAlignment="Right" AutomationProperties.Name="{x:Static local:ControlText.Red}"
                                          Text="{Binding SelectedRed, Converter={StaticResource colorComponentConverter}}"
                                          behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
                                          att:TextBoxInput.FormatType="Integer"
                                          att:TextBoxInput.IntegerDigits="3"/>
                                 <TextBlock Grid.Row="1" Grid.Column="2" Text="G" Margin="8,0,0,0" Style="{StaticResource commonLabelStyle}"/>
                                 <TextBox Grid.Row="1" Grid.Column="3" Style="{StaticResource commonTextBoxStyle}"
-                                         TextAlignment="Right" AutomationProperties.Name="緑"
+                                         TextAlignment="Right" AutomationProperties.Name="{x:Static local:ControlText.Green}"
                                          Text="{Binding SelectedGreen, Converter={StaticResource colorComponentConverter}}"
                                          behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
                                          att:TextBoxInput.FormatType="Integer"
                                          att:TextBoxInput.IntegerDigits="3"/>
                                 <TextBlock Grid.Row="1" Grid.Column="4" Text="B" Margin="8,0,0,0" Style="{StaticResource commonLabelStyle}"/>
                                 <TextBox Grid.Row="1" Grid.Column="5" Style="{StaticResource commonTextBoxStyle}"
-                                         TextAlignment="Right" AutomationProperties.Name="青"
+                                         TextAlignment="Right" AutomationProperties.Name="{x:Static local:ControlText.Blue}"
                                          Text="{Binding SelectedBlue, Converter={StaticResource colorComponentConverter}}"
                                          behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
                                          att:TextBoxInput.FormatType="Integer"
                                          att:TextBoxInput.IntegerDigits="3"/>
                                 <TextBlock Grid.Row="1" Grid.Column="6" Text="A" Margin="8,0,0,0" Style="{StaticResource commonLabelStyle}"/>
                                 <TextBox Grid.Row="1" Grid.Column="7" Style="{StaticResource commonTextBoxStyle}"
-                                         TextAlignment="Right" AutomationProperties.Name="不透明度"
+                                         TextAlignment="Right" AutomationProperties.Name="{x:Static local:ControlText.Opacity}"
                                          Text="{Binding SelectedA, Converter={StaticResource colorComponentConverter}}"
                                          behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
                                          att:TextBoxInput.FormatType="Integer"

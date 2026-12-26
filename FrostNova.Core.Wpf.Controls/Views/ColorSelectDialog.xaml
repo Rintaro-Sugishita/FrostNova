@@ -38,7 +38,7 @@
                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="12,2,12,10">
                     <Button x:Name="okButton" Content="OK" Margin="0,0,8,0" IsDefault="True"
                             Style="{StaticResource commonPrimaryButtonStyle}" Command="{Binding CloseCommand}" />
-                    <Button x:Name="cancelButton" Content="キャンセル" IsCancel="True"
+                    <Button x:Name="cancelButton" Content="{x:Static local:ControlText.Cancel}" IsCancel="True"
                             Style="{StaticResource commonButtonStyle}" Command="{Binding CloseCancelCommand}" />
                 </StackPanel>
             </StackPanel>

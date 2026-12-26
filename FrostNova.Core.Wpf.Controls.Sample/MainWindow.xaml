@@ -390,6 +390,12 @@ att:DataGridEx.SaveKey="a1"
                     <Button Command="{Binding RunIndeterminateProgressCommand}" Content="Long" />
                 </StackPanel>
             </TabItem>
+            <TabItem Header="New controls">
+                <local:NewControlsView />
+            </TabItem>
+            <TabItem Header="Standard controls">
+                <local:StandardControlsView />
+            </TabItem>
         </TabControl>
 
     </Grid>

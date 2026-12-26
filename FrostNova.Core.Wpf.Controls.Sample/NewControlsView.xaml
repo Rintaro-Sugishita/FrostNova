@@ -1,0 +1,69 @@
+<UserControl
+    x:Class="FrostNova.Core.Wpf.Controls.Sample.NewControlsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctrls="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls">
+    <UserControl.Resources>
+        <Style x:Key="title" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Margin" Value="0,14,0,6" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Width="520" Margin="12,0,12,12" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource title}" Text="ToggleSwitch" />
+            <StackPanel Orientation="Horizontal">
+                <ctrls:ToggleSwitch IsChecked="True" OffContent="オフ" OnContent="オン" />
+                <ctrls:ToggleSwitch Margin="20,0,0,0" Content="自動保存" />
+                <ctrls:ToggleSwitch Margin="20,0,0,0" Content="無効" IsEnabled="False" />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource title}" Text="SegmentedControl" />
+            <ctrls:SegmentedControl HorizontalAlignment="Left" SelectedIndex="1">
+                <ctrls:SegmentedItem>日</ctrls:SegmentedItem>
+                <ctrls:SegmentedItem>週</ctrls:SegmentedItem>
+                <ctrls:SegmentedItem>月</ctrls:SegmentedItem>
+            </ctrls:SegmentedControl>
+
+            <TextBlock Style="{StaticResource title}" Text="SearchComboBox（3000件。かな・カナ、全角・半角を区別しません）" />
+            <ctrls:SearchComboBox x:Name="search" MaxRecentItems="3" Placeholder="取引先を選択" />
+
+            <TextBlock Style="{StaticResource title}" Text="TagBox（Enter・カンマで追加、Backspace で削除）" />
+            <ctrls:TagBox x:Name="tags" Placeholder="タグを追加" />
+
+            <TextBlock Style="{StaticResource title}" Text="MultiCalendar（複数日。クリックで追加・解除、ドラッグ、Shift+クリック）" />
+            <ctrls:MultiCalendar x:Name="multiDates" SelectionChanged="OnCalendarChanged" />
+            <TextBlock x:Name="multiDatesText" Margin="0,4,0,0" TextWrapping="Wrap" />
+
+            <TextBlock Style="{StaticResource title}" Text="MultiCalendar（範囲。始まりと終わりをクリック、またはドラッグ）" />
+            <ctrls:MultiCalendar x:Name="range" MonthCount="2" SelectionChanged="OnCalendarChanged" SelectionMode="Range" />
+            <TextBlock x:Name="rangeText" Margin="0,4,0,0" />
+
+            <TextBlock Style="{StaticResource title}" Text="MultiCalendar（月を固定し、一部の日を選べなくしたもの）" />
+            <ctrls:MultiCalendar x:Name="fixedMonth" CanChangeMonth="False" />
+
+            <TextBlock Style="{StaticResource title}" Text="MultiDatePicker（複数日・範囲・アイコンだけ）" />
+            <ctrls:MultiDatePicker MaxHeight="80" DateFormat="M/d" />
+            <ctrls:MultiDatePicker Margin="0,8,0,0" MonthCount="2" Placeholder="期間を選択" SelectionMode="Range" />
+            <ctrls:MultiDatePicker Margin="0,8,0,0" ShowsSelection="False" ToolTip="日付を選択" />
+
+            <TextBlock Style="{StaticResource title}" Text="Toast" />
+            <StackPanel x:Name="toastButtons" Orientation="Horizontal" ButtonBase.Click="OnToastClick">
+                <Button Margin="0,0,8,0" Padding="10,3" Content="Info" Tag="{x:Static ctrls:ToastKind.Info}" />
+                <Button Margin="0,0,8,0" Padding="10,3" Content="Success" Tag="{x:Static ctrls:ToastKind.Success}" />
+                <Button Margin="0,0,8,0" Padding="10,3" Content="Warning" Tag="{x:Static ctrls:ToastKind.Warning}" />
+                <Button Padding="10,3" Content="Error" Tag="{x:Static ctrls:ToastKind.Error}" />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource title}" Text="BusyOverlay" />
+            <Border Height="140" BorderBrush="{DynamicResource FrostNova.Brush.Border}" BorderThickness="1">
+                <ctrls:BusyOverlay x:Name="busy" Message="読み込んでいます...">
+                    <StackPanel Margin="10">
+                        <TextBox Text="処理中は入力できません" />
+                        <Button Margin="0,8,0,0" Padding="10,3" HorizontalAlignment="Left" Click="OnBusyClick" Content="3秒かかる処理" />
+                    </StackPanel>
+                </ctrls:BusyOverlay>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

@@ -19,7 +19,7 @@ namespace FrostNova.Core.Wpf.Controls
 {
     /// <summary>
     /// Numeric input control with increment and decrement buttons.
-    /// Bind <see cref="Value"/> two-way to read or set the current <see cref="decimal"/> value.
+    /// Bind <see cref="Value"/>, which is two-way by default, to read or set the current <see cref="decimal"/> value.
     /// Constrain the allowed range with <see cref="Minimum"/> and <see cref="Maximum"/>.
     /// </summary>
     public class NumericUpDown : Control
@@ -62,7 +62,8 @@ namespace FrostNova.Core.Wpf.Controls
 
             }
         }
-        private static DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(decimal), typeof(NumericUpDown), new PropertyMetadata(decimal.Zero));
+        public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(decimal), typeof(NumericUpDown),
+            new FrameworkPropertyMetadata(decimal.Zero, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
         public string ValueText
         {
@@ -112,6 +113,7 @@ namespace FrostNova.Core.Wpf.Controls
         }
         public static readonly DependencyProperty CtrlIncrementProperty = DependencyProperty.Register(nameof(CtrlIncrement), typeof(decimal), typeof(NumericUpDown), new PropertyMetadata(3M));
 
+        /// <summary>Step while Shift is pressed. 0, the default, means the same as <see cref="IncrementValue"/>.</summary>
         public decimal ShiftIncrement
         {
             get => (decimal)GetValue(ShiftIncrementProperty);
@@ -125,7 +127,7 @@ namespace FrostNova.Core.Wpf.Controls
             get => (bool)GetValue(WrapValueProperty);
             set => SetValue(WrapValueProperty, value);
         }
-        private static DependencyProperty WrapValueProperty = DependencyProperty.Register("WrapValueProperty", typeof(bool), typeof(NumericUpDown));
+        private static DependencyProperty WrapValueProperty = DependencyProperty.Register(nameof(WrapValue), typeof(bool), typeof(NumericUpDown));
 
         /// <summary>
         /// IntDigits
@@ -326,7 +328,8 @@ namespace FrostNova.Core.Wpf.Controls
             }
             else if (Keyboard.IsKeyDown(Key.LeftShift) || Keyboard.IsKeyDown(Key.RightShift))
             {
-                inc = ShiftIncrement;
+                // 指定がないとき(0)は通常と同じ幅で動かす
+                if (ShiftIncrement != 0) inc = ShiftIncrement;
             }
 
             if (up)

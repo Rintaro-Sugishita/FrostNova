@@ -6,6 +6,10 @@
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/ButtonStyleDictionary.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/ScrollViewerStyleDictionary.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/TextBoxStyleDictionary.xaml"/>
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/InputStyleDictionary.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/ListStyleDictionary.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/MenuStyleDictionary.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/DateStyleDictionary.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource emptyTextBox}" />
@@ -16,4 +20,27 @@
     <Style TargetType="{x:Type DataGrid}" BasedOn="{StaticResource FrostNovaDataGridStyle}" />
     <Style TargetType="{x:Type ScrollViewer}" BasedOn="{StaticResource FrostNovaScrollViewerStyle}" />
     <Style TargetType="{x:Type Button}" BasedOn="{StaticResource FrostNovaButtonStyle}" />
+    <Style TargetType="{x:Type CheckBox}" BasedOn="{StaticResource FrostNovaCheckBoxStyle}" />
+    <Style TargetType="{x:Type RadioButton}" BasedOn="{StaticResource FrostNovaRadioButtonStyle}" />
+    <Style TargetType="{x:Type ComboBox}" BasedOn="{StaticResource FrostNovaComboBoxStyle}" />
+    <Style TargetType="{x:Type ComboBoxItem}" BasedOn="{StaticResource FrostNovaComboBoxItemStyle}" />
+    <Style TargetType="{x:Type Slider}" BasedOn="{StaticResource FrostNovaSliderStyle}" />
+    <Style TargetType="{x:Type ProgressBar}" BasedOn="{StaticResource FrostNovaProgressBarStyle}" />
+    <Style TargetType="{x:Type ListBox}" BasedOn="{StaticResource FrostNovaListBoxStyle}" />
+    <Style TargetType="{x:Type ListBoxItem}" BasedOn="{StaticResource FrostNovaListBoxItemStyle}" />
+    <Style TargetType="{x:Type TabControl}" BasedOn="{StaticResource FrostNovaTabControlStyle}" />
+    <Style TargetType="{x:Type TabItem}" BasedOn="{StaticResource FrostNovaTabItemStyle}" />
+    <Style TargetType="{x:Type Expander}" BasedOn="{StaticResource FrostNovaExpanderStyle}" />
+    <Style TargetType="{x:Type Label}" BasedOn="{StaticResource FrostNovaLabelStyle}" />
+    <Style TargetType="{x:Type GroupBox}" BasedOn="{StaticResource FrostNovaGroupBoxStyle}" />
+    <Style TargetType="{x:Type ContextMenu}" BasedOn="{StaticResource FrostNovaContextMenuStyle}" />
+    <Style TargetType="{x:Type Menu}" BasedOn="{StaticResource FrostNovaMenuStyle}" />
+    <Style TargetType="{x:Type MenuItem}" BasedOn="{StaticResource FrostNovaMenuItemStyle}" />
+    <Style TargetType="{x:Type Separator}" BasedOn="{StaticResource FrostNovaSeparatorStyle}" />
+    <!-- メニューの中の区切り線は、この専用のキーで探される -->
+    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="{x:Type Separator}" BasedOn="{StaticResource FrostNovaSeparatorStyle}" />
+    <Style TargetType="{x:Type ToolTip}" BasedOn="{StaticResource FrostNovaToolTipStyle}" />
+    <Style TargetType="{x:Type DatePicker}" BasedOn="{StaticResource FrostNovaDatePickerStyle}" />
+    <Style TargetType="{x:Type Calendar}" BasedOn="{StaticResource FrostNovaCalendarStyle}" />
+    <Style TargetType="{x:Type ScrollBar}" BasedOn="{StaticResource FrostNovaScrollBarStyle}" />
 </ResourceDictionary>

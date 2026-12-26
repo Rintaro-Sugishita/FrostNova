@@ -96,16 +96,47 @@ Custom WPF controls with XAML template support.
 - `ColorPalette` — grid of preset swatches
 - `ColorSelector` — color editor with a saturation/lightness panel, hue and opacity sliders, and RGB/HSL/HEX input
 - `TimePicker` — time-of-day selection control with an inline edit box
-- `NumericUpDown` — numeric input with increment / decrement buttons
-- `FontComboBox` — font family selector pre-populated with system fonts
+- `NumericUpDown` — numeric input with digit separators and increment / decrement buttons
+- `FontComboBox` — system font selector that filters by name (in any language) and lists the recently used fonts first
+- `SearchComboBox` — drop-down for long lists that filters while typing, ignoring case, width and kana; optional recent items
+- `SegmentedControl` — a few choices side by side, one of them selected (a `ListBox`)
+- `ToggleSwitch` — on/off switch (a `ToggleButton`)
+- `TagBox` — edits a list as removable tags; Enter, a comma or a paste adds, Backspace removes
+- `MultiCalendar` — calendar to select several days (click, drag, Shift+click) or a period (two clicks or a drag), with one or more months side by side
+- `MultiDatePicker` — shows the selected days as tags, or the period, next to an icon that opens a `MultiCalendar`; only the icon with `ShowsSelection="False"`
+- `BusyOverlay` — covers its content while `IsBusy`, with a message, optional progress and a cancel button
+- `Toast` — short notice in the corner of the window: `Toast.Show("Saved", ToastKind.Success)`
 - `FrostNovaDataGridTextBoxColumn` — `DataGridTextBoxColumn` subclass with extended paste behavior
 
 ```xml
 xmlns:fnc="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls"
 
 <fnc:ColorPicker SelectedColor="{Binding AccentColor}" />
-<fnc:TimePicker TimeValue="{Binding StartTime, Mode=TwoWay}" />
-<fnc:NumericUpDown Value="{Binding Quantity, Mode=TwoWay}" MinimumValue="0" MaximumValue="999" />
+<fnc:TimePicker TimeValue="{Binding StartTime}" />
+<fnc:NumericUpDown Value="{Binding Quantity}" MinimumValue="0" MaximumValue="999" />
+<fnc:SearchComboBox ItemsSource="{Binding Customers}" DisplayMemberPath="Name"
+                    SelectedValuePath="Id" SelectedValue="{Binding CustomerId}" MaxRecentItems="5" />
+<fnc:TagBox Tags="{Binding Tags}" Placeholder="Add a tag" />
+<fnc:MultiCalendar SelectedDates="{Binding Holidays}" />
+<fnc:MultiCalendar SelectionMode="Range" MonthCount="2" RangeStart="{Binding From}" RangeEnd="{Binding To}" />
+<fnc:MultiDatePicker SelectedDates="{Binding Holidays}" DateFormat="M/d" MaxHeight="80" />
+<!-- one month only, without the days in DisabledDates -->
+<fnc:MultiCalendar SelectedDates="{Binding Shifts}" DisplayDate="{Binding Month}"
+                   CanChangeMonth="False" DisabledDates="{Binding ClosedDays}" />
+<fnc:BusyOverlay IsBusy="{Binding IsLoading}" CancelCommand="{Binding CancelCommand}">
+    <!-- content -->
+</fnc:BusyOverlay>
+```
+
+Like `TextBox.Text`, the value properties bind two-way by default. The built-in texts are Japanese
+when `CurrentUICulture` is Japanese, and English otherwise.
+
+**Styles** — merge this dictionary to give the standard WPF controls (`Button`, `TextBox`, `CheckBox`,
+`ComboBox`, `ListBox`, `DataGrid`, `TabControl`, `Menu`, `DatePicker`, `ScrollBar`, …) the FrostNova
+look, in light and dark:
+
+```xml
+<ResourceDictionary Source="pack://application:,,,/FrostNova.Core.Wpf.Controls;component/Themes/FrostNovaCustomDictionary.xaml" />
 ```
 
 ---

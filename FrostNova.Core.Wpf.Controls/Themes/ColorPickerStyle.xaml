@@ -18,7 +18,7 @@
                         <Border CornerRadius="2" Background="{StaticResource transparencyCheckerBrush}"/>
 
                         <!-- ToggleButton: 選択色を背景に表示 -->
-                        <ToggleButton x:Name="PART_BUTTON" AutomationProperties.Name="色を選択">
+                        <ToggleButton x:Name="PART_BUTTON" AutomationProperties.Name="{x:Static local:ControlText.SelectColor}">
                             <ToggleButton.Style>
                                 <Style BasedOn="{StaticResource FrostNovaToggleButtonStyle}" TargetType="{x:Type ToggleButton}">
                                     <Setter Property="FocusVisualStyle" Value="{StaticResource commonFocusVisualStyle}"/>

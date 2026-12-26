@@ -59,7 +59,7 @@
                         <Grid>
                             <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない -->
                             <Border Height="24"/>
-                            <ToggleButton x:Name="PART_BUTTON" MinWidth="24" AutomationProperties.Name="時刻を選択"
+                            <ToggleButton x:Name="PART_BUTTON" MinWidth="24" AutomationProperties.Name="{x:Static local:ControlText.SelectTime}"
                                           Foreground="{TemplateBinding Foreground}"
                                           Style="{StaticResource commonFlatButtonStyle}">
                                 <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Text="&#xe823;"/>
@@ -119,11 +119,11 @@
                                                     <RowDefinition Height="96"/>
                                                     <RowDefinition Height="26"/>
                                                 </Grid.RowDefinitions>
-                                                <RepeatButton x:Name="PART_hour_up" AutomationProperties.Name="時を増やす" Style="{StaticResource timePickerStepButtonStyle}">
+                                                <RepeatButton x:Name="PART_hour_up" AutomationProperties.Name="{x:Static local:ControlText.IncreaseHour}" Style="{StaticResource timePickerStepButtonStyle}">
                                                     <Path Style="{StaticResource commonChevronUpStyle}"/>
                                                 </RepeatButton>
                                                 <Grid x:Name="PART_hour_container" Grid.Row="1" Focusable="True" FocusVisualStyle="{x:Null}"
-                                                      AutomationProperties.Name="時" Background="Transparent" ClipToBounds="True">
+                                                      AutomationProperties.Name="{x:Static local:ControlText.Hour}" Background="Transparent" ClipToBounds="True">
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition/>
                                                         <RowDefinition/>
@@ -134,7 +134,7 @@
                                                     <TextBlock x:Name="PART_hour_r1" Grid.Row="1" Style="{StaticResource timePickerCurrentTextStyle}"/>
                                                     <TextBlock x:Name="PART_hour_r2" Grid.Row="2" Style="{StaticResource timePickerSideTextStyle}"/>
                                                 </Grid>
-                                                <RepeatButton x:Name="PART_hour_down" Grid.Row="2" AutomationProperties.Name="時を減らす" Style="{StaticResource timePickerStepButtonStyle}">
+                                                <RepeatButton x:Name="PART_hour_down" Grid.Row="2" AutomationProperties.Name="{x:Static local:ControlText.DecreaseHour}" Style="{StaticResource timePickerStepButtonStyle}">
                                                     <Path Style="{StaticResource commonChevronDownStyle}"/>
                                                 </RepeatButton>
                                             </Grid>
@@ -147,11 +147,11 @@
                                                     <RowDefinition Height="96"/>
                                                     <RowDefinition Height="26"/>
                                                 </Grid.RowDefinitions>
-                                                <RepeatButton x:Name="PART_minute_up" AutomationProperties.Name="分を増やす" Style="{StaticResource timePickerStepButtonStyle}">
+                                                <RepeatButton x:Name="PART_minute_up" AutomationProperties.Name="{x:Static local:ControlText.IncreaseMinute}" Style="{StaticResource timePickerStepButtonStyle}">
                                                     <Path Style="{StaticResource commonChevronUpStyle}"/>
                                                 </RepeatButton>
                                                 <Grid x:Name="PART_minute_container" Grid.Row="1" Focusable="True" FocusVisualStyle="{x:Null}"
-                                                      AutomationProperties.Name="分" Background="Transparent" ClipToBounds="True">
+                                                      AutomationProperties.Name="{x:Static local:ControlText.Minute}" Background="Transparent" ClipToBounds="True">
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition/>
                                                         <RowDefinition/>
@@ -162,7 +162,7 @@
                                                     <TextBlock x:Name="PART_minute_r1" Grid.Row="1" Style="{StaticResource timePickerCurrentTextStyle}"/>
                                                     <TextBlock x:Name="PART_minute_r2" Grid.Row="2" Style="{StaticResource timePickerSideTextStyle}"/>
                                                 </Grid>
-                                                <RepeatButton x:Name="PART_minute_down" Grid.Row="2" AutomationProperties.Name="分を減らす" Style="{StaticResource timePickerStepButtonStyle}">
+                                                <RepeatButton x:Name="PART_minute_down" Grid.Row="2" AutomationProperties.Name="{x:Static local:ControlText.DecreaseMinute}" Style="{StaticResource timePickerStepButtonStyle}">
                                                     <Path Style="{StaticResource commonChevronDownStyle}"/>
                                                 </RepeatButton>
                                             </Grid>
@@ -176,11 +176,11 @@
                                                     <RowDefinition Height="96"/>
                                                     <RowDefinition Height="26"/>
                                                 </Grid.RowDefinitions>
-                                                <RepeatButton x:Name="PART_second_up" AutomationProperties.Name="秒を増やす" Style="{StaticResource timePickerStepButtonStyle}">
+                                                <RepeatButton x:Name="PART_second_up" AutomationProperties.Name="{x:Static local:ControlText.IncreaseSecond}" Style="{StaticResource timePickerStepButtonStyle}">
                                                     <Path Style="{StaticResource commonChevronUpStyle}"/>
                                                 </RepeatButton>
                                                 <Grid x:Name="PART_second_container" Grid.Row="1" Focusable="True" FocusVisualStyle="{x:Null}"
-                                                      AutomationProperties.Name="秒" Background="Transparent" ClipToBounds="True">
+                                                      AutomationProperties.Name="{x:Static local:ControlText.Second}" Background="Transparent" ClipToBounds="True">
                                                     <Grid.RowDefinitions>
                                                         <RowDefinition/>
                                                         <RowDefinition/>
@@ -191,7 +191,7 @@
                                                     <TextBlock x:Name="PART_second_r1" Grid.Row="1" Style="{StaticResource timePickerCurrentTextStyle}"/>
                                                     <TextBlock x:Name="PART_second_r2" Grid.Row="2" Style="{StaticResource timePickerSideTextStyle}"/>
                                                 </Grid>
-                                                <RepeatButton x:Name="PART_second_down" Grid.Row="2" AutomationProperties.Name="秒を減らす" Style="{StaticResource timePickerStepButtonStyle}">
+                                                <RepeatButton x:Name="PART_second_down" Grid.Row="2" AutomationProperties.Name="{x:Static local:ControlText.DecreaseSecond}" Style="{StaticResource timePickerStepButtonStyle}">
                                                     <Path Style="{StaticResource commonChevronDownStyle}"/>
                                                 </RepeatButton>
                                             </Grid>

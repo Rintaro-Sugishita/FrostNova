@@ -65,11 +65,11 @@
                                         <RowDefinition/>
                                         <RowDefinition/>
                                     </Grid.RowDefinitions>
-                                    <RepeatButton x:Name="PART_upButton" AutomationProperties.Name="増やす"
+                                    <RepeatButton x:Name="PART_upButton" AutomationProperties.Name="{x:Static local:ControlText.Increase}"
                                                   Style="{StaticResource commonSpinButtonStyle}">
                                         <Path Style="{StaticResource commonChevronUpStyle}"/>
                                     </RepeatButton>
-                                    <RepeatButton x:Name="PART_downButton" Grid.Row="1" AutomationProperties.Name="減らす"
+                                    <RepeatButton x:Name="PART_downButton" Grid.Row="1" AutomationProperties.Name="{x:Static local:ControlText.Decrease}"
                                                   Style="{StaticResource commonSpinButtonStyle}">
                                         <Path Style="{StaticResource commonChevronDownStyle}"/>
                                     </RepeatButton>

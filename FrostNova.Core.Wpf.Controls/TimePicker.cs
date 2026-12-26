@@ -45,7 +45,8 @@ namespace FrostNova.Core.Wpf.Controls
             get { return (object?)GetValue(TimeValueProperty); }
             set { SetValue(TimeValueProperty, value); }
         }
-        public static DependencyProperty TimeValueProperty = DependencyProperty.Register(nameof(TimeValue), typeof(object), typeof(TimePicker));
+        public static DependencyProperty TimeValueProperty = DependencyProperty.Register(nameof(TimeValue), typeof(object), typeof(TimePicker),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
 
         /// <summary>
@@ -67,7 +68,8 @@ namespace FrostNova.Core.Wpf.Controls
             get { return (int?)GetValue(HourValueProperty); }
             set { SetValue(HourValueProperty, value); }
         }
-        public static DependencyProperty HourValueProperty = DependencyProperty.Register(nameof(HourValue), typeof(int?), typeof(TimePicker));
+        public static DependencyProperty HourValueProperty = DependencyProperty.Register(nameof(HourValue), typeof(int?), typeof(TimePicker),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
         /// <summary>
         /// minute value
@@ -77,7 +79,8 @@ namespace FrostNova.Core.Wpf.Controls
             get { return (int?)GetValue(MinuteValueProperty); }
             set { SetValue(MinuteValueProperty, value); }
         }
-        public static DependencyProperty MinuteValueProperty = DependencyProperty.Register(nameof(MinuteValue), typeof(int?), typeof(TimePicker));
+        public static DependencyProperty MinuteValueProperty = DependencyProperty.Register(nameof(MinuteValue), typeof(int?), typeof(TimePicker),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
         /// <summary>
         /// second value
@@ -87,7 +90,8 @@ namespace FrostNova.Core.Wpf.Controls
             get { return (int?)GetValue(SecondValueProperty); }
             set { SetValue(SecondValueProperty, value); }
         }
-        public static DependencyProperty SecondValueProperty = DependencyProperty.Register(nameof(SecondValue), typeof(int?), typeof(TimePicker));
+        public static DependencyProperty SecondValueProperty = DependencyProperty.Register(nameof(SecondValue), typeof(int?), typeof(TimePicker),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
 
 
