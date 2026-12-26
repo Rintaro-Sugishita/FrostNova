@@ -198,11 +198,17 @@ namespace FrostNova.Core.Wpf.VisualHelpers
             SetBehavior<T>(d, e.NewValue is true);
         }
 
-        /// <summary>Attaches or detaches the behavior of type <typeparamref name="T"/>.</summary>
+        /// <summary>
+        /// Attaches or detaches the behavior of type <typeparamref name="T"/>. One that is already attached stays,
+        /// because it may have been set up with commands, while a style only switches the behavior on.
+        /// </summary>
         public static void SetBehavior<T>(DependencyObject d, bool isEnable) where T : Behavior, new()
         {
             if (isEnable)
-                SetBehavior(d, new T());
+            {
+                if (!Microsoft.Xaml.Behaviors.Interaction.GetBehaviors(d).OfType<T>().Any())
+                    SetBehavior(d, new T());
+            }
             else
                 ClearBehavior<T>(d);
         }
