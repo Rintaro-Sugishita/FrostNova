@@ -34,7 +34,7 @@ namespace FrostNova.TimeRangeChart.Wpf;
 
 [TemplatePart(Name = "PART_ChartScrollViewer", Type = typeof(ScrollViewer))]
 [TemplatePart(Name = "PART_ItemsHost", Type = typeof(Canvas))]
-public class TimeRangeChart : Control
+public partial class TimeRangeChart : Control
 {
 
     static TimeRangeChart()
@@ -51,7 +51,6 @@ public class TimeRangeChart : Control
     private Canvas? _itemsHost;
     private ScrollViewer? _scrollViewer;
 
-    private Pen? _ruledLinePen;
 
     private double _contentWidth;
 
@@ -121,7 +120,6 @@ public class TimeRangeChart : Control
 
     internal List<IRuledLine> TimeTicks { get; set; } = [];
 
-    internal List<IRuledLine> SubTimeTicks { get; set; } = [];
 
     #endregion
 
@@ -163,14 +161,15 @@ public class TimeRangeChart : Control
     public static readonly DependencyProperty ScaleIncrementProperty = DependencyProperty.Register(nameof(ScaleIncrement), typeof(TimeSpan), typeof(TimeRangeChart), new PropertyMetadata(new TimeSpan(1, 0, 0), OnMyPropertyChanged));
 
     /// <summary>
-    /// string
+    /// Interval of the minor ticks. They are drawn when it is shorter than <see cref="ScaleIncrement"/>.
+    /// Zero, the default, draws none.
     /// </summary>
     public TimeSpan SubScaleIncrement
     {
         get { return (TimeSpan)GetValue(SubScaleIncrementProperty); }
         set { SetValue(SubScaleIncrementProperty, value); }
     }
-    public static DependencyProperty SubScaleIncrementProperty = DependencyProperty.Register(nameof(SubScaleIncrement), typeof(TimeSpan), typeof(TimeRangeChart), new PropertyMetadata(new TimeSpan(1, 0, 0), OnMyPropertyChanged));
+    public static DependencyProperty SubScaleIncrementProperty = DependencyProperty.Register(nameof(SubScaleIncrement), typeof(TimeSpan), typeof(TimeRangeChart), new PropertyMetadata(TimeSpan.Zero, OnMyPropertyChanged));
 
     /// <summary>
     /// width per ruled line
@@ -213,7 +212,7 @@ public class TimeRangeChart : Control
         double vp = _scrollViewer.ViewportWidth;
         if (vp <= 0 || double.IsNaN(vp)) return WidthPerRuledLine;
         var ticks = TimeUnit == TimeUnitType.Normal
-            ? TimeHelper.GenerateTicks(StartTime, EndTime, ScaleIncrement, SubScaleIncrement)
+            ? TimeHelper.GenerateTicks(StartTime, EndTime, ScaleIncrement, ScaleIncrement)
             : TimeHelper.GenerateTicksMonth(StartTime, EndTime, 1, MonthSubTickType.None);
         int intervals = ticks.mainTicks.Count - 1;
         return intervals > 0 ? vp / intervals : WidthPerRuledLine;
@@ -342,21 +341,6 @@ public class TimeRangeChart : Control
     }
     public static DependencyProperty NonWorkingRangeBackgroundProperty = DependencyProperty.Register(nameof(NonWorkingRangeBackground), typeof(Brush), typeof(TimeRangeChart), new PropertyMetadata(new SolidColorBrush(Color.FromRgb(0xd8, 0xd8, 0xd8))));
 
-
-
-
-    private Pen GetRuledLinePen()
-    {
-        var brush = RuledLineFill;
-        brush.Freeze();
-        var thickness = RuledLineThickness;
-
-        var pen = new Pen(brush, thickness);
-        pen.Freeze();
-
-        return pen;
-
-    }
 
 
 
@@ -499,7 +483,6 @@ public class TimeRangeChart : Control
     {
         if (d is TimeRangeChart chart)
         {
-            chart._ruledLinePen = chart.GetRuledLinePen();
             OnMyPropertyChanged(d, e);
         }
     }
@@ -832,10 +815,8 @@ public class TimeRangeChart : Control
         _itemsHost = GetTemplateChild("PART_ItemsHost") as Canvas;
         _scrollViewer = GetTemplateChild("PART_ChartScrollViewer") as ScrollViewer;
 
-        _ruledLinePen = GetRuledLinePen();
 
         TimeTicks = new List<IRuledLine>();
-        SubTimeTicks = new List<IRuledLine>();
 
         CalclateTimeAxis();
 
@@ -1122,9 +1103,17 @@ public class TimeRangeChart : Control
 
 
 
+    /// <summary>Minor lines closer than this would cover the chart like a pattern.</summary>
+    private const double MinSubLineSpacing = 12;
+
     public void DrawBorder(DrawingContext dc, int firstRow, int lastRow)
     {
         if (RowOffsets == null || RowHeights == null || _scrollViewer == null) return;
+
+        var snap = new RuledLineSnap(RuledLineThickness, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var linePen = snap.CreatePen(RuledLineFill);
+        double offsetX = _scrollViewer.HorizontalOffset;
+        double offsetY = _scrollViewer.VerticalOffset;
 
         // コンテンツ全体のサイズを取得
         // _itemsHost.Width がセットされていない場合は ActualWidth で代用
@@ -1178,26 +1167,41 @@ public class TimeRangeChart : Control
 
                 // 4. 横方向の罫線
                 // 終点を ActualWidth ではなく totalWidth にする
-                dc.DrawLine(_ruledLinePen, new Point(0, y), new Point(totalWidth, y));
+                // 線は行の下端の内側に引く。行見出し側の下線と同じ画素に揃う
+                double top = snap.Before(y, offsetY);
+                dc.DrawLine(linePen, new Point(0, top), new Point(totalWidth, top));
 
                 if (i == lastRow || i == RowOffsets.Length - 1)
                 {
-                    dc.DrawLine(_ruledLinePen, new Point(0, y + height), new Point(totalWidth, y + height));
+                    double bottom = snap.Before(y + height, offsetY);
+                    dc.DrawLine(linePen, new Point(0, bottom), new Point(totalWidth, bottom));
                 }
             }
         }
 
-        // 5. 縦方向の罫線 (時間軸)
+        // 5. 補助目盛りの線。主の線と見分けられるよう薄くし、込み合うときは見出しの印だけにする
+        dc.PushOpacity(0.5);
+        foreach (var (_, subLeft) in GetSubTicks(offsetX, offsetX + ActualWidth, MinSubLineSpacing))
+        {
+            double x = snap.After(subLeft, offsetX);
+            dc.DrawLine(linePen, new Point(x, 0), new Point(x, totalHeight));
+        }
+        dc.Pop();
+
+        // 6. 縦方向の罫線 (時間軸)
         if (TimeTicks != null)
         {
-            foreach (var item in TimeTicks)
+            for (int i = 0; i < TimeTicks.Count; i++)
             {
-                // 縦線の長さも totalHeight (全行分) にする
-                dc.DrawLine(_ruledLinePen, new Point(item.LeftPoint, 0), new Point(item.LeftPoint, totalHeight));
+                // 縦線の長さも totalHeight (全行分) にする。右端の線だけは内側に寄せる(外側だと切れて見えない)
+                double left = TimeTicks[i].LeftPoint;
+                double x = i == TimeTicks.Count - 1 ? snap.Before(left, offsetX) : snap.After(left, offsetX);
+                dc.DrawLine(linePen, new Point(x, 0), new Point(x, totalHeight));
             }
         }
 
         dc.Pop(); // Transform を解除
+        dc.Pop(); // クリップを解除
     }
 
     public void CalclateTimeAxis()
@@ -1206,7 +1210,7 @@ public class TimeRangeChart : Control
         var ticks = TimeTicks.ToList();
 
         var newTicks = TimeUnit == TimeUnitType.Normal ?
-            TimeHelper.GenerateTicks(StartTime, EndTime, ScaleIncrement, SubScaleIncrement) :
+            TimeHelper.GenerateTicks(StartTime, EndTime, ScaleIncrement, ScaleIncrement) :
             TimeHelper.GenerateTicksMonth(StartTime, EndTime, 1, MonthSubTickType.None);
 
         var newWidth = CalculateNewWidth(newTicks.mainTicks.Count);
@@ -1251,14 +1255,6 @@ public class TimeRangeChart : Control
             //    }
         }
         TimeTicks.AddRange(localTimeTicks);
-
-        SubTimeTicks.Clear();
-        if (newTicks.subTicks.Count > 0)
-        {
-            var subTicks = TimeRangeChart.GenerateSubScaleTicks(this, newTicks.subTicks, this.SubScaleFormat, tf, newWidth);
-            SubTimeTicks.AddRange(subTicks);
-
-        }
     }
 
 
@@ -1291,57 +1287,28 @@ public class TimeRangeChart : Control
         }
     }
 
-    internal static List<IRuledLine> GenerateSubScaleTicks(Control dp, List<DateTime> ticks, string subScaleFormat, Typeface tf, double newWidth)
+    /// <summary>
+    /// Gets the minor ticks between two content positions. Returns nothing when they are closer than <paramref name="minSpacing"/>.
+    /// They are not kept like the major ticks, because a long range has far too many of them.
+    /// </summary>
+    internal IEnumerable<(DateTime Time, double Left)> GetSubTicks(double left, double right, double minSpacing)
     {
-        var localSubTimeTicks = new List<IRuledLine>();
+        var step = SubScaleIncrement;
+        if (TimeUnit != TimeUnitType.Normal || step <= TimeSpan.Zero || step >= ScaleIncrement) yield break;
+        if (TimeTicks == null || GetSubTickSpacing() < minSpacing) yield break;
 
-        if (dp is not TimeRangeChart timeChart) { return []; }
-
-        DateTime startTime = timeChart.StartTime;
-        DateTime endTime = timeChart.EndTime;
-
-
-        for (int i = 0; i < ticks.Count; i++)
+        for (int i = 0; i < TimeTicks.Count - 1; i++)
         {
-            var item = ticks[i];
-            string text = item.Date.ToString(subScaleFormat);
-            var brush = dp.Foreground ?? Brushes.Black;
-            var ft = new FormattedText(
-                text,
-                CultureInfo.CurrentCulture,
-                FlowDirection.LeftToRight,
-                tf,
-                dp.FontSize,
-                brush,
-                VisualTreeHelper.GetDpi(dp).PixelsPerDip);
-            var tickObject = new RuledLineData(timeChart!);
-            tickObject.DateValue = item;
-
-            var x = timeChart.TimeToPoint(item);
-            tickObject.LeftPoint = x;
-
-
-            tickObject.FormattedText = ft;
-
-
-            localSubTimeTicks.Add(tickObject);
-
+            var next = TimeTicks[i + 1];
+            if (next.LeftPoint < left) continue;
+            if (TimeTicks[i].LeftPoint > right) yield break;
+            for (var time = TimeTicks[i].DateValue + step; time < next.DateValue; time += step)
+                yield return (time, TimeToPoint(time));
         }
-
-        for (int i = 0; i < localSubTimeTicks.Count; i++)
-        {
-            var item = (RuledLineData)localSubTimeTicks[i];
-            var rectLeft = i > 0 ? localSubTimeTicks[i - 1].LeftPoint : 0;
-            var rectRight = i < localSubTimeTicks.Count - 1 ? localSubTimeTicks[i + 1].LeftPoint : newWidth;
-
-            item.Rect = new(new Point(item.LeftPoint - (item.LeftPoint - rectLeft) / 2, 0), new Point(item.LeftPoint + (rectRight - item.LeftPoint) / 2, timeChart!.FontSize));
-        }
-
-        return localSubTimeTicks;
-
     }
 
-
+    internal double GetSubTickSpacing()
+        => ScaleIncrement > TimeSpan.Zero ? WidthPerRuledLine * (SubScaleIncrement / ScaleIncrement) : 0;
 
     private void CalculateSortedNonWorkingTimes()
     {
@@ -1526,7 +1493,7 @@ public class TimeRangeChart : Control
         {
             if (AllowMultiDrag && draggingTask!.IsSelected)
             {
-                // CanDrag=false のタスクは移動しないので、ドラッグ対象（＝スタック最下部へ寄せる対象）から除外する
+                // 移動を禁止されたタスクは動かないので、ドラッグ対象（＝スタック最下部へ寄せる対象）から除外する
                 foreach (var t in ItemsSource.Cast<ITimeRangeRowIndex>().Where(x => x.IsSelected && CanDragItem(x)))
                     dragTargets.Add(t);
             }
@@ -1539,6 +1506,9 @@ public class TimeRangeChart : Control
         bool isHeightChanged = false;
         foreach (var rowIndex in targetRowIndices)
         {
+            // 通知を受けたアプリが行を減らした場合など、もう無い行は飛ばす
+            if (rowIndex < 0 || rowIndex >= RowHeights.Length) continue;
+
             var rowTasks = allTasks.Where(t => t.RowIndex == rowIndex);
 
             var otherTasks = rowTasks.Where(t => !dragTargets.Contains(t)).ToList();
@@ -1900,8 +1870,7 @@ public class TimeRangeChart : Control
 
         }
 
-        // データモデルの CanDrag / CanExpandSpan をコントロール側に反映し、単体ドラッグ・リサイズの
-        // 開始判定やカーソル表示もデータモデルを唯一の真実として扱う。
+        // データモデルの CanDrag / CanExpandSpan。TimeRangeStyle の値を上書きしないよう別のプロパティで渡す。
         if (range.DataContext is ITimeRangeRowIndex rowItem)
         {
             var canDragBinding = new Binding(nameof(ITimeRangeRowIndex.CanDrag))
@@ -1909,14 +1878,14 @@ public class TimeRangeChart : Control
                 Source = rowItem,
                 Mode = BindingMode.OneWay
             };
-            BindingOperations.SetBinding(range, TimeRangeControl.CanDragProperty, canDragBinding);
+            BindingOperations.SetBinding(range, TimeRangeControl.ModelCanDragProperty, canDragBinding);
 
             var canExpandSpanBinding = new Binding(nameof(ITimeRangeRowIndex.CanExpandSpan))
             {
                 Source = rowItem,
                 Mode = BindingMode.OneWay
             };
-            BindingOperations.SetBinding(range, TimeRangeControl.CanExpandSpanProperty, canExpandSpanBinding);
+            BindingOperations.SetBinding(range, TimeRangeControl.ModelCanExpandSpanProperty, canExpandSpanBinding);
         }
 
 
@@ -2125,6 +2094,10 @@ public class TimeRangeChart : Control
 
     private void OnControlMouseDown(object sender, MouseButtonEventArgs e)
     {
+        // 入力欄の確定などで中身が入れ替わることがあるため、対象を調べる前にフォーカスを移す
+        FocusForKeyboard();
+        _offscreenPermissions.Clear();
+
         if (sender is not TimeRangeControl ctrl || ctrl.DataContext is not ITimeRangeRowIndex task) return;
 
         bool isShiftDown = Keyboard.IsKeyDown(Key.LeftShift) || Keyboard.IsKeyDown(Key.RightShift);
@@ -2140,6 +2113,7 @@ public class TimeRangeChart : Control
             }
             task.IsSelected = true;
         }
+        _currentTask = task;
 
 
         _draggingControl = ctrl;
@@ -2163,13 +2137,7 @@ public class TimeRangeChart : Control
 
         ctrl.CaptureMouse();
 
-        var dragEventArgs = new DragDropRangeEventArgs(TaskDragStartEvent);
-        dragEventArgs.DragData = task;
-        dragEventArgs.DragStartTime = task.StartTime;
-        dragEventArgs.DragEndTime = task.EndTime;
-        dragEventArgs.DragWorkingSpan = task.WorkingSpan ?? TimeSpan.Zero;
-        dragEventArgs.DragActualSpan = task.ActualSpan;
-        dragEventArgs.Cancel = false;
+        var dragEventArgs = CreateDragStartArgs(task);
 
         RaiseEvent(dragEventArgs);
         if (dragEventArgs.Cancel)
@@ -2183,6 +2151,15 @@ public class TimeRangeChart : Control
 
 
     }
+
+    private static DragDropRangeEventArgs CreateDragStartArgs(ITimeRangeRowIndex task) => new(TaskDragStartEvent)
+    {
+        DragData = task,
+        DragStartTime = task.StartTime,
+        DragEndTime = task.EndTime,
+        DragWorkingSpan = task.WorkingSpan ?? TimeSpan.Zero,
+        DragActualSpan = task.ActualSpan,
+    };
 
     protected void MoveAnotherRow(ITimeRangeRowIndex task, int newRowIndex)
     {
@@ -2204,11 +2181,109 @@ public class TimeRangeChart : Control
     private const double DragThresholdPixels = 4.0;
 
     /// <summary>
-    /// 指定タスクが（単体・複数選択の一括移動を含めて）ドラッグ移動可能かを返す。
-    /// 判定はデータモデルの <see cref="ITimeRangeRowIndex.CanDrag"/> を用いるため、
-    /// 仮想化で画面外にあり実体化コントロールが無いタスクでも正しく判定できる。
+    /// 指定タスクが（単体・複数選択の一括移動を含めて）移動可能かを返す。
+    /// データモデルと <see cref="TimeRangeStyle"/> の両方が許可しているときだけ true。
     /// </summary>
-    private static bool CanDragItem(ITimeRangeRowIndex task) => task.CanDrag;
+    private bool CanDragItem(ITimeRangeRowIndex task) => task.CanDrag && GetPermissions(task).Drag;
+
+    /// <summary>指定タスクが伸縮可能かを返す。判定の考え方は <see cref="CanDragItem"/> と同じ。</summary>
+    private bool CanExpandItem(ITimeRangeRowIndex task) => task.CanExpandSpan && GetPermissions(task).Expand;
+
+    // 画面外のタスクについて調べたスタイルの値。1回のドラッグ・キー操作の間だけ使い回す。
+    private readonly Dictionary<ITimeRangeRowIndex, (bool Drag, bool Expand)> _offscreenPermissions = new();
+
+    private (bool Drag, bool Expand) GetPermissions(ITimeRangeRowIndex task)
+    {
+        if (_activeControls.TryGetValue(task, out var ctrl)) return (ctrl.CanDrag, ctrl.CanExpandSpan);
+        if (!_offscreenPermissions.ContainsKey(task))
+            ReadOffscreenPermissions(ItemsSource.Where(t => t.IsSelected).Append(task));
+        return _offscreenPermissions[task];
+    }
+
+    /// <summary>
+    /// 仮想化で画面外にあるタスクにはコントロールが無いので、見えないコントロールを一時的に置いて
+    /// スタイル（DataTrigger を含む）の値を読む。
+    /// </summary>
+    private void ReadOffscreenPermissions(IEnumerable<ITimeRangeRowIndex> tasks)
+    {
+        foreach (var t in tasks)
+        {
+            if (_activeControls.ContainsKey(t) || _offscreenPermissions.ContainsKey(t)) continue;
+
+            // 1つを使い回すと DataTrigger の再評価が後回しになり、古い値を読んでしまう。
+            // DataContext を先に決めてからスタイルを当てると、その場で評価される。
+            var probe = new TimeRangeControl { Visibility = Visibility.Collapsed, DataContext = t };
+            _itemsHost?.Children.Add(probe);
+            if (TimeRangeStyle != null) probe.Style = TimeRangeStyle;
+            _offscreenPermissions[t] = (probe.CanDrag, probe.CanExpandSpan);
+            _itemsHost?.Children.Remove(probe);
+        }
+    }
+
+    /// <summary>ドラッグまたはキー操作の対象。選択中のタスクなら、まとめて動かせる設定のとき選択全体になる。</summary>
+    private List<ITimeRangeRowIndex> GetDragTargets(ITimeRangeRowIndex task)
+        => AllowMultiDrag && task.IsSelected
+            ? ItemsSource.Cast<ITimeRangeRowIndex>().Where(t => t.IsSelected).ToList()
+            : [task];
+
+    /// <summary>
+    /// タスクごとの実効 MinSpan（コントロール個別値 → 無ければチャート既定）。
+    /// リサイズ時にこれを下回らないよう端をクランプする。
+    /// </summary>
+    private TimeSpan EffectiveMinSpan(ITimeRangeRowIndex t)
+        => (_activeControls.TryGetValue(t, out var c) ? c.MinSpan : null) ?? MinSpan;
+
+    private List<ITimeRangeRowIndex>? GetNonWorkingTimes(ITimeRangeRowIndex t, bool ignore)
+        => !ignore && _indexedNonWorkingTimes.TryGetValue(t.RowIndex, out var n) ? n : null;
+
+    /// <summary>全員の時間を同じだけずらす。移動を禁止されたタスクは動かさない。</summary>
+    private void MoveTasks(IEnumerable<ITimeRangeRowIndex> targets, TimeSpan diff, bool ignoreNonWorkingTimes)
+    {
+        foreach (var t in targets.Where(CanDragItem))
+            t.MoveTo(t.StartTime + diff, GetNonWorkingTimes(t, ignoreNonWorkingTimes));
+    }
+
+    /// <summary>
+    /// 全員の開始または終了を同じだけずらす。伸縮を禁止されたタスクは伸縮させず、
+    /// 各タスク自身の MinSpan は下回らないようにする。
+    /// </summary>
+    private void ResizeTasks(IEnumerable<ITimeRangeRowIndex> targets, TimeSpan diff, bool isStart, bool ignoreNonWorkingTimes)
+    {
+        foreach (var t in targets.Where(CanExpandItem))
+        {
+            var nonWorkingTimes = GetNonWorkingTimes(t, ignoreNonWorkingTimes);
+            if (isStart)
+            {
+                var newStart = t.StartTime + diff;
+                var maxStart = t.EndTime - EffectiveMinSpan(t);
+                t.ExpandStartTime(newStart > maxStart ? maxStart : newStart, nonWorkingTimes);
+            }
+            else
+            {
+                var newEnd = t.EndTime + diff;
+                var minEnd = t.StartTime + EffectiveMinSpan(t);
+                t.ExpandEndTime(newEnd < minEnd ? minEnd : newEnd, nonWorkingTimes);
+            }
+        }
+    }
+
+    /// <summary>時刻や行が変わったタスクの行の高さと、表示中の全バーの位置を合わせ直す。</summary>
+    private void UpdateAfterChange(IEnumerable<ITimeRangeRowIndex> targets)
+    {
+        // 変更通知を持たないモデルでも表示が変わるよう、コントロール側にも書く
+        foreach (var t in targets)
+        {
+            if (!_activeControls.TryGetValue(t, out var ctrl)) continue;
+            ctrl.StartTime = t.StartTime;
+            ctrl.EndTime = t.EndTime;
+            ctrl.ActualSpan = t.ActualSpan;
+            ctrl.WorkingSpan = t.WorkingSpan;
+        }
+
+        // 別の行の高さが変わることもあるため、UpdateMetricsForRows は全バーの位置を更新する
+        UpdateMetricsForRows(targets.Select(t => t.RowIndex).Distinct().ToArray());
+        RaiseEvent(new RoutedEventArgs(RowHeightsChangedEvent, this));
+    }
 
     protected override void OnMouseMove(MouseEventArgs e)
     {
@@ -2228,27 +2303,11 @@ public class TimeRangeChart : Control
         var currentMousePointTime = PointToTime(absoluteX, null);
         var currentMouseTime = PointToTime(absoluteX, _draggingControl.MinSpan ?? MinSpan);
 
-        var nonWorkingTimes = _indexedNonWorkingTimes.TryGetValue(task.RowIndex, out var nw) ? nw : null;
         HandleAutoScroll(currentMousePos);
 
 
 
-        var dragTargets = new List<ITimeRangeRowIndex>();
-        if (AllowMultiDrag && task.IsSelected)
-        {
-            // 選択されている全タスクを対象にする
-            dragTargets.AddRange(ItemsSource.Cast<ITimeRangeRowIndex>().Where(t => t.IsSelected));
-        }
-        else
-        {
-            // 単体、あるいは選択されていないものを掴んだ場合はそれのみ
-            dragTargets.Add(task);
-        }
-
-        // タスクごとの実効 MinSpan（コントロール個別値 → 無ければチャート既定）。
-        // リサイズ時にこれを下回らないよう端をクランプする。
-        TimeSpan EffectiveMinSpan(ITimeRangeRowIndex t)
-            => (_activeControls.TryGetValue(t, out var c) ? c.MinSpan : null) ?? MinSpan;
+        var dragTargets = GetDragTargets(task);
 
         switch (_dragMode)
         {
@@ -2266,14 +2325,7 @@ public class TimeRangeChart : Control
 
                 if (moveDiff != TimeSpan.Zero)
                 {
-                    foreach (var t in dragTargets)
-                    {
-                        // CanDrag=false のタスクは、複数選択の一括移動でも動かさない
-                        if (!CanDragItem(t)) continue;
-                        // 全員の時間をズラす
-                        var nwMove = _indexedNonWorkingTimes.TryGetValue(t.RowIndex, out var n) ? n : null;
-                        t.MoveTo(t.StartTime + moveDiff, _draggingControl.IgnoreNonWorkingTimes ? null : nwMove);
-                    }
+                    MoveTasks(dragTargets, moveDiff, _draggingControl.IgnoreNonWorkingTimes);
                     _dragOccured = true;
                 }
 
@@ -2312,18 +2364,7 @@ public class TimeRangeChart : Control
                 TimeSpan resizeDiffLeft = newStart - task.StartTime;
                 if (resizeDiffLeft != TimeSpan.Zero)
                 {
-                    foreach (var t in dragTargets)
-                    {
-                        // CanExpandSpan=false のタスクは、複数選択の一括リサイズでも伸縮させない
-                        if (!t.CanExpandSpan) continue;
-                        var nwExpandLeft = _indexedNonWorkingTimes.TryGetValue(t.RowIndex, out var n) ? n : null;
-                        // 全員の開始時間をリーダーと同じ変化量だけ増減させる。
-                        // ただし各タスク自身の MinSpan は下回らないようクランプ。
-                        var tNewStart = t.StartTime + resizeDiffLeft;
-                        var tMaxStart = t.EndTime - EffectiveMinSpan(t);
-                        if (tNewStart > tMaxStart) tNewStart = tMaxStart;
-                        t.ExpandStartTime(tNewStart, _draggingControl.IgnoreNonWorkingTimes ? null : nwExpandLeft);
-                    }
+                    ResizeTasks(dragTargets, resizeDiffLeft, isStart: true, _draggingControl.IgnoreNonWorkingTimes);
                     _dragOccured = true;
                 }
 
@@ -2340,18 +2381,7 @@ public class TimeRangeChart : Control
 
                 if (resizeDiff != TimeSpan.Zero)
                 {
-                    foreach (var t in dragTargets)
-                    {
-                        // CanExpandSpan=false のタスクは、複数選択の一括リサイズでも伸縮させない
-                        if (!t.CanExpandSpan) continue;
-                        var nwExpandRight = _indexedNonWorkingTimes.TryGetValue(t.RowIndex, out var n) ? n : null;
-                        // 全員の終了時間をリーダーと同じ変化量だけ増減させる。
-                        // ただし各タスク自身の MinSpan は下回らないようクランプ。
-                        var tNewEnd = t.EndTime + resizeDiff;
-                        var tMinEnd = t.StartTime + EffectiveMinSpan(t);
-                        if (tNewEnd < tMinEnd) tNewEnd = tMinEnd;
-                        t.ExpandEndTime(tNewEnd, _draggingControl.IgnoreNonWorkingTimes ? null : nwExpandRight);
-                    }
+                    ResizeTasks(dragTargets, resizeDiff, isStart: false, _draggingControl.IgnoreNonWorkingTimes);
                     _dragOccured = true;
                 }
 
@@ -2370,21 +2400,7 @@ public class TimeRangeChart : Control
         {
             if (!task.IsSelected) task.IsSelected = true;
 
-            var affectedRowIndices = dragTargets.Select(t => t.RowIndex).Distinct();
-            foreach (var rowIndex in affectedRowIndices)
-            {
-                UpdateMetricsForRows(rowIndex);
-            }
-
-            // 画面に表示されているコントロールすべての座標を再同期
-            // (選択中のタスクが別の行に影響を与えている可能性があるため)
-            foreach (var kvp in _activeControls)
-            {
-                UpdateControlPosition(kvp.Value, (ITimeRangeRowIndex)kvp.Key);
-            }
-
-            var eventArgs = new RoutedEventArgs(RowHeightsChangedEvent, this);
-            RaiseEvent(eventArgs);
+            UpdateAfterChange(dragTargets);
         }
 
 
@@ -2494,6 +2510,7 @@ public class TimeRangeChart : Control
             _draggingControl = null;
             _dragOccured = false;
             _dropBetweenRowsOccured = false;
+            _offscreenPermissions.Clear();
 
             // ドロップ/クリック直後に一度だけ同期し、保護フラグ(_recentlyDroppedTask)を
             // その場で消費しておく。これを怠ると次にデータが変わったとき(例:このタスクを
