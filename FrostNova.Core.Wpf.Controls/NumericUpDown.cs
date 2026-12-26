@@ -5,6 +5,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Documents;
 using System.Windows.Input;
@@ -12,12 +13,13 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using FrostNova.Core.Wpf.Controls.Theming;
 
 namespace FrostNova.Core.Wpf.Controls
 {
     /// <summary>
     /// Numeric input control with increment and decrement buttons.
-    /// Bind <see cref="Value"/> two-way to read or set the current <see cref="decimal"/> value.
+    /// Bind <see cref="Value"/>, which is two-way by default, to read or set the current <see cref="decimal"/> value.
     /// Constrain the allowed range with <see cref="Minimum"/> and <see cref="Maximum"/>.
     /// </summary>
     public class NumericUpDown : Control
@@ -26,6 +28,8 @@ namespace FrostNova.Core.Wpf.Controls
         {
             DefaultStyleKeyProperty.OverrideMetadata(typeof(NumericUpDown), new FrameworkPropertyMetadata(typeof(NumericUpDown)));
         }
+
+        public NumericUpDown() => ControlTheme.Follow(this);
 
 
         public override void EndInit()
@@ -58,7 +62,8 @@ namespace FrostNova.Core.Wpf.Controls
 
             }
         }
-        private static DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(decimal), typeof(NumericUpDown), new PropertyMetadata(decimal.Zero));
+        public static readonly DependencyProperty ValueProperty = DependencyProperty.Register(nameof(Value), typeof(decimal), typeof(NumericUpDown),
+            new FrameworkPropertyMetadata(decimal.Zero, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
         public string ValueText
         {
@@ -100,17 +105,18 @@ namespace FrostNova.Core.Wpf.Controls
             set => SetValue(IncrementValueProperty, value);
         }
         private static DependencyProperty IncrementValueProperty = DependencyProperty.Register("IncrementValue", typeof(decimal), typeof(NumericUpDown), new PropertyMetadata(1M));
-        public int CtrlIncrement
+        public decimal CtrlIncrement
         {
-            get => (int)GetValue(CtrlIncrementProperty);
+            get => (decimal)GetValue(CtrlIncrementProperty);
             set => SetValue(CtrlIncrementProperty, value);
 
         }
         public static readonly DependencyProperty CtrlIncrementProperty = DependencyProperty.Register(nameof(CtrlIncrement), typeof(decimal), typeof(NumericUpDown), new PropertyMetadata(3M));
 
-        public int ShiftIncrement
+        /// <summary>Step while Shift is pressed. 0, the default, means the same as <see cref="IncrementValue"/>.</summary>
+        public decimal ShiftIncrement
         {
-            get => (int)GetValue(ShiftIncrementProperty);
+            get => (decimal)GetValue(ShiftIncrementProperty);
             set => SetValue(ShiftIncrementProperty, value);
         }
         public static readonly DependencyProperty ShiftIncrementProperty = DependencyProperty.Register(nameof(ShiftIncrement), typeof(decimal), typeof(NumericUpDown), new PropertyMetadata(0M));
@@ -121,7 +127,7 @@ namespace FrostNova.Core.Wpf.Controls
             get => (bool)GetValue(WrapValueProperty);
             set => SetValue(WrapValueProperty, value);
         }
-        private static DependencyProperty WrapValueProperty = DependencyProperty.Register("WrapValueProperty", typeof(bool), typeof(NumericUpDown));
+        private static DependencyProperty WrapValueProperty = DependencyProperty.Register(nameof(WrapValue), typeof(bool), typeof(NumericUpDown));
 
         /// <summary>
         /// IntDigits
@@ -226,14 +232,15 @@ namespace FrostNova.Core.Wpf.Controls
             base.OnApplyTemplate();
 
             var textBox = GetTemplateChild("PART_numTextBox") as TextBox;
-            var upButton = GetTemplateChild("PART_upButton") as Button;
-            var downButton = GetTemplateChild("PART_downButton") as Button;
+            var upButton = GetTemplateChild("PART_upButton") as ButtonBase;
+            var downButton = GetTemplateChild("PART_downButton") as ButtonBase;
 
             if (upButton != null) upButton.Click += UpButton_Click;
             if (downButton != null) downButton.Click += DownButton_Click;
             if (textBox != null)
             {
                 textBox.PreviewKeyDown += TextBox_PreviewKeyDown;
+                textBox.LostFocus += (_, _) => ClampValue();
             }
 
         }
@@ -282,6 +289,10 @@ namespace FrostNova.Core.Wpf.Controls
                 ButtonClick(false);
                 e.Handled = true;
             }
+            else if (e.Key == Key.Enter)
+            {
+                ClampValue();
+            }
             else
             {
                 KeyDownExecute(e);
@@ -293,9 +304,21 @@ namespace FrostNova.Core.Wpf.Controls
         {
         }
 
+        /// <summary>Moves a typed value back into the range of MinimumValue and MaximumValue.</summary>
+        private void ClampValue()
+        {
+            var clamped = Math.Max(MinimumValue, Math.Min(MaximumValue, Value));
+            if (clamped != Value)
+                SetCurrentValue(ValueProperty, clamped);
+        }
+
         private void ButtonClick(bool up)
         {
             if (IsReadOnly) { return; }
+
+            // Count from the text being edited, not from the value before editing.
+            (GetTemplateChild("PART_numTextBox") as TextBox)?.GetBindingExpression(TextBox.TextProperty)?.UpdateSource();
+            ClampValue();
             int sign = (up ? 1 : -1);
 
             decimal inc = IncrementValue;
@@ -305,7 +328,8 @@ namespace FrostNova.Core.Wpf.Controls
             }
             else if (Keyboard.IsKeyDown(Key.LeftShift) || Keyboard.IsKeyDown(Key.RightShift))
             {
-                inc = ShiftIncrement;
+                // 指定がないとき(0)は通常と同じ幅で動かす
+                if (ShiftIncrement != 0) inc = ShiftIncrement;
             }
 
             if (up)
@@ -335,25 +359,11 @@ namespace FrostNova.Core.Wpf.Controls
                 {
                     if (WrapValue)
                     {
-                        Value = GetActualMaxValue(inc);
+                        Value = MaximumValue;
                     }
                 }
 
             }
-
-        }
-
-        private decimal GetActualMaxValue(decimal inc)
-        {
-            decimal val = 0;
-            if (val < MaximumValue)
-            {
-                val += inc;
-            }
-
-            val -= inc;
-
-            return val;
 
         }
 

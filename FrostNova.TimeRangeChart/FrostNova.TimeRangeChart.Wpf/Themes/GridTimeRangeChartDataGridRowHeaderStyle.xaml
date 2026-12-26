@@ -26,7 +26,8 @@
     -->
 
     <Style x:Key="dataGridRowHeaderCellStyle" TargetType="{x:Type DataGridCell}">
-        <Setter Property="Padding" Value="0" />
+        <!-- 文字の左端を列見出しと揃える -->
+        <Setter Property="Padding" Value="2" />
         <Setter Property="Margin" Value="0" />
         <Setter Property="BorderThickness" Value="0" />
         <Setter Property="FocusVisualStyle" Value="{x:Null}" />
@@ -37,8 +38,48 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
                             SnapsToDevicePixels="True">
-                        <ContentPresenter SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                        <ContentPresenter Margin="{TemplateBinding Padding}" SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
                     </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- 列見出し。隣の時間軸の帯と同じ地色と線にする -->
+    <Style x:Key="dataGridRowHeaderGripperStyle" TargetType="{x:Type Thumb}">
+        <Setter Property="Width" Value="8" />
+        <Setter Property="Cursor" Value="SizeWE" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Thumb}">
+                    <Border Background="Transparent" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="dataGridRowHeaderColumnHeaderStyle" TargetType="{x:Type DataGridColumnHeader}">
+        <Setter Property="Background" Value="{Binding ColumnHeaderBackground, RelativeSource={RelativeSource AncestorType={x:Type local:GridTimeRangeChart}}}" />
+        <Setter Property="BorderBrush" Value="{Binding RuledLineFill, RelativeSource={RelativeSource AncestorType={x:Type local:GridTimeRangeChart}}}" />
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
+        <Setter Property="BorderThickness" Value="0,0,1,1" />
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type DataGridColumnHeader}">
+                    <Grid>
+                        <Border Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                SnapsToDevicePixels="True">
+                            <ContentPresenter Margin="{TemplateBinding Padding}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                        </Border>
+                        <Thumb x:Name="PART_LeftHeaderGripper" HorizontalAlignment="Left" Style="{StaticResource dataGridRowHeaderGripperStyle}" />
+                        <Thumb x:Name="PART_RightHeaderGripper" HorizontalAlignment="Right" Style="{StaticResource dataGridRowHeaderGripperStyle}" />
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -46,9 +87,7 @@
 
     <Style x:Key="dataGridRowHeaderRowStyle" TargetType="{x:Type DataGridRow}">
         <Setter Property="Height" Value="{Binding Height}" />
-        <Setter Property="BorderThickness" Value="0,0,0,0.5" />
-        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.GridLine}" />
-        <Setter Property="Visibility" Value="Collapsed" />
+        <Setter Property="BorderThickness" Value="0" />
         <Setter Property="Margin" Value="0" />
     </Style>
 
@@ -60,6 +99,7 @@
         <Setter Property="RuledLineFill" Value="{DynamicResource FrostNova.Brush.GridLine}" />
         <Setter Property="NonWorkingRangeBackground" Value="{DynamicResource FrostNova.Brush.ChartNonWorking}" />
         <Setter Property="SummaryHeaderForeground" Value="{DynamicResource FrostNova.Brush.Text}" />
+        <Setter Property="ColumnHeaderBackground" Value="{DynamicResource FrostNova.Brush.HeaderFace}" />
 
         <Setter Property="Template">
             <Setter.Value>
@@ -101,8 +141,10 @@
                             CanUserResizeRows="False"
                             CanUserSortColumns="False"
                             CellStyle="{StaticResource dataGridRowHeaderCellStyle}"
+                            ColumnHeaderStyle="{StaticResource dataGridRowHeaderColumnHeaderStyle}"
                             ColumnHeaderHeight="{TemplateBinding RowHeaderDataGridColumnHeaderHeight}"
                             GridLinesVisibility="Horizontal"
+                            HorizontalGridLinesBrush="{TemplateBinding RuledLineFill}"
                             HeadersVisibility="Column"
                             IsReadOnly="True"
                             RowStyle="{StaticResource dataGridRowHeaderRowStyle}"
@@ -114,13 +156,21 @@
                             BorderBrush="{TemplateBinding RuledLineFill}"
                             BorderThickness="0,0,0,0.5" />
 
+                        <!--  見出しの帯を境目でも途切れさせない  -->
+                        <Border
+                            Grid.Row="0"
+                            Grid.Column="1"
+                            Background="{TemplateBinding ColumnHeaderBackground}"
+                            BorderBrush="{TemplateBinding RuledLineFill}"
+                            BorderThickness="0,0,0,1"
+                            SnapsToDevicePixels="True" />
+
                         <!--  GridSplitter  -->
                         <GridSplitter
                             Grid.Row="0"
                             Grid.RowSpan="2"
                             Grid.Column="1"
-                            Width="4"
-                            HorizontalAlignment="Stretch" />
+                            Style="{StaticResource chartSplitterStyle}" />
 
                         <!--  ColumnHeader (時間軸)  -->
                         <Grid
@@ -138,12 +188,16 @@
                                 VerticalScrollBarVisibility="Disabled">
                                 <local:ColumnHeaderRenderLayer
                                     x:Name="PART_ColumnGrid"
+                                    Background="{TemplateBinding ColumnHeaderBackground}"
                                     Height="{TemplateBinding RowHeaderDataGridColumnHeaderHeight}" />
                             </ScrollViewer>
                             <Border
                                 Grid.Column="1"
                                 x:Name="PART_ColumnRightSpacer"
-                                Background="Transparent" />
+                                Background="{TemplateBinding ColumnHeaderBackground}"
+                                BorderBrush="{TemplateBinding RuledLineFill}"
+                                BorderThickness="0,0,0,1"
+                                SnapsToDevicePixels="True" />
                         </Grid>
 
                         <!--  Chart  -->
@@ -160,12 +214,14 @@
                                 MinSpan="{TemplateBinding MinSpan}"
                                 ChartHeight="{TemplateBinding ChartHeight}"
                                 WidthPerRuledLine="{TemplateBinding WidthPerRuledLine}"
+                                AutoFitWidth="{TemplateBinding AutoFitWidth}"
                                 BackgroundTimes="{TemplateBinding BackgroundTimes}"
                                 BackgroundTimeRangePopupTemplate="{TemplateBinding BackgroundTimeRangePopupTemplate}"
                                 Background="{TemplateBinding Background}"
                                 NonWorkingTimes="{TemplateBinding NonWorkingTimes}"
                                 NonWorkingRangeBackground="{TemplateBinding NonWorkingRangeBackground}"
                                 ScaleIncrement="{TemplateBinding ScaleIncrement}"
+                                SubScaleIncrement="{TemplateBinding SubScaleIncrement}"
                                 SubScaleFormat="{TemplateBinding SubScaleFormat}"
                                 RuledLineFill="{TemplateBinding RuledLineFill}"
                                 RuledLineThickness="{TemplateBinding RuledLineThickness}"
@@ -174,6 +230,7 @@
                                 TimeUnit="{TemplateBinding TimeUnit}"
                                 MonthSpan="{TemplateBinding MonthSpan}"
                                 CanStackRange="{TemplateBinding CanStackRange}"
+                                StackPriorityComparer="{TemplateBinding StackPriorityComparer}"
                                 HeaderFormat="{TemplateBinding HeaderFormat}"
                                 StackHeight="{TemplateBinding StackHeight}"
                                 HeaderBrushSelector="{TemplateBinding HeaderBrushSelector}"

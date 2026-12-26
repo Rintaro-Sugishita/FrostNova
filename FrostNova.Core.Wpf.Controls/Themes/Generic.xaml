@@ -12,6 +12,14 @@
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/ColorPickerStyle.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/NumericUpDownStyle.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/TimePickerEditBoxStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/ToggleSwitchStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/SegmentedControlStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/SearchComboBoxStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/TagBoxStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/ToastStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/BusyOverlayStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/MultiCalendarStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/MultiDatePickerStyle.xaml" />
     </ResourceDictionary.MergedDictionaries>
     
     <!--<Style TargetType="{x:Type local:CustomControl1}">
@@ -49,4 +57,16 @@
            BasedOn="{StaticResource defaultNumericUpdownStyle}"
            >
     </Style>
+
+    <Style TargetType="{x:Type local:ToggleSwitch}" BasedOn="{StaticResource defaultToggleSwitchStyle}" />
+    <Style TargetType="{x:Type local:SegmentedItem}" BasedOn="{StaticResource defaultSegmentedItemStyle}" />
+    <Style TargetType="{x:Type local:SegmentedControl}" BasedOn="{StaticResource defaultSegmentedControlStyle}" />
+    <Style TargetType="{x:Type local:SearchComboBox}" BasedOn="{StaticResource defaultSearchComboBoxStyle}" />
+    <Style TargetType="{x:Type local:TagBoxItem}" BasedOn="{StaticResource defaultTagBoxItemStyle}" />
+    <Style TargetType="{x:Type local:TagBox}" BasedOn="{StaticResource defaultTagBoxStyle}" />
+    <Style TargetType="{x:Type local:ToastItem}" BasedOn="{StaticResource defaultToastItemStyle}" />
+    <Style TargetType="{x:Type local:BusyOverlay}" BasedOn="{StaticResource defaultBusyOverlayStyle}" />
+    <Style TargetType="{x:Type local:MultiCalendarDay}" BasedOn="{StaticResource defaultMultiCalendarDayStyle}" />
+    <Style TargetType="{x:Type local:MultiCalendar}" BasedOn="{StaticResource defaultMultiCalendarStyle}" />
+    <Style TargetType="{x:Type local:MultiDatePicker}" BasedOn="{StaticResource defaultMultiDatePickerStyle}" />
 </ResourceDictionary>

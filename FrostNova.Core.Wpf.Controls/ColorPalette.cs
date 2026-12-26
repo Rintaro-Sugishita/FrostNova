@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.Input;
 using FrostNova.Core.PathHelpers;
+using FrostNova.Core.Wpf.Controls.Theming;
 using FrostNova.Core.Wpf.Converters;
 using System;
 using System.Collections.Generic;
@@ -55,6 +56,11 @@ namespace FrostNova.Core.Wpf.Controls
             DefaultStyleKeyProperty.OverrideMetadata(typeof(ColorPalette), new FrameworkPropertyMetadata(typeof(ColorPalette)));
         }
 
+        public ColorPalette()
+        {
+            ControlTheme.Follow(this);
+        }
+
 
         /// <summary>
         /// selected color
@@ -64,7 +70,8 @@ namespace FrostNova.Core.Wpf.Controls
             get { return (Color?)GetValue(SelectedColorProperty); }
             set { SetValue(SelectedColorProperty, value); }
         }
-        public static DependencyProperty SelectedColorProperty = DependencyProperty.Register(nameof(SelectedColor), typeof(Color?), typeof(ColorPalette));
+        public static DependencyProperty SelectedColorProperty = DependencyProperty.Register(nameof(SelectedColor), typeof(Color?), typeof(ColorPalette),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
 
         /// <summary>

@@ -2,229 +2,232 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls">
     <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/ToggleButtonStyleDictionary.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
-    <!--
-        ドラムの ▲/▼ ボタン。既定テンプレートに依存せず、ボタン全面を必ずヒット領域にする。
-        Background=Transparent（ヒットテスト有効）の Border でセル全体を覆うため、
-        右半分など一部が反応しない事象を防ぐ。
-    -->
-    <Style x:Key="TimePickerDrumRepeatButtonStyle" TargetType="{x:Type RepeatButton}">
-        <Setter Property="OverridesDefaultStyle" Value="True" />
-        <Setter Property="Focusable" Value="False" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="VerticalContentAlignment" Value="Center" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="{x:Type RepeatButton}">
-                    <Border x:Name="bg"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            SnapsToDevicePixels="True">
-                        <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                    </Border>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="{DynamicResource {x:Static SystemColors.ControlBrushKey}}" />
-                        </Trigger>
-                        <Trigger Property="IsPressed" Value="True">
-                            <Setter TargetName="bg" Property="Background" Value="{DynamicResource {x:Static SystemColors.ControlDarkBrushKey}}" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
+    <BooleanToVisibilityConverter x:Key="timePickerVisibilityConverter"/>
+
+    <Style x:Key="timePickerStepButtonStyle" TargetType="{x:Type RepeatButton}" BasedOn="{StaticResource commonFlatButtonStyle}">
+        <Setter Property="Focusable" Value="False"/>
+        <Setter Property="Margin" Value="4,1"/>
+    </Style>
+
+    <!-- 現在の値 -->
+    <Style x:Key="timePickerCurrentTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="18"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+    </Style>
+
+    <!-- 前後の値。クリックするとその値になるので、列の幅いっぱいで受ける -->
+    <Style x:Key="timePickerSideTextStyle" TargetType="{x:Type TextBlock}">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Padding" Value="0,7"/>
+        <Setter Property="TextAlignment" Value="Center"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="Opacity" Value="0.75"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.TextSub}"/>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Opacity" Value="1"/>
+                <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <Style x:Key="timePickerColonStyle" TargetType="{x:Type TextBlock}" BasedOn="{StaticResource timePickerCurrentTextStyle}">
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.TextSub}"/>
+        <Setter Property="Margin" Value="4,0,4,3"/>
+        <Setter Property="Text" Value=":"/>
     </Style>
 
     <Style x:Key="defaultFrostNovaTimePickerStyle" TargetType="{x:Type local:TimePicker}">
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.InputBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:TimePicker}">
-                    <Grid>
-                        <ToggleButton x:Name="PART_BUTTON">
-                            <ToggleButton.Style>
-                                <Style BasedOn="{StaticResource FrostNovaToggleButtonStyle}" TargetType="{x:Type ToggleButton}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ElementName=PART_popup, Path=IsOpen}" Value="True">
-                                            <Setter Property="IsHitTestVisible" Value="False" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                    <Setter Property="ContentTemplate">
-                                        <Setter.Value>
-                                            <DataTemplate>
-                                                <TextBlock FontFamily="Segoe Fluent Icons">&#xe823;</TextBlock>
-                                            </DataTemplate>
-                                        </Setter.Value>
-                                    </Setter>
-                                </Style>
-                            </ToggleButton.Style>
-                        </ToggleButton>
+                    <Border x:Name="border" Style="{StaticResource commonInputBorderStyle}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <Grid>
+                            <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない -->
+                            <Border Height="24"/>
+                            <ToggleButton x:Name="PART_BUTTON" MinWidth="24" AutomationProperties.Name="{x:Static local:ControlText.SelectTime}"
+                                          Foreground="{TemplateBinding Foreground}"
+                                          Style="{StaticResource commonFlatButtonStyle}">
+                                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Text="&#xe823;"/>
+                            </ToggleButton>
 
-                        <Popup x:Name="PART_popup"
-                               Width="{TemplateBinding PopupWidth}"
-                               Height="{TemplateBinding PopupHeight}"
-                               MinWidth="{TemplateBinding MinPopupWidth}"
-                               MinHeight="{TemplateBinding MinPopupHeight}"
-                               MaxWidth="{TemplateBinding MaxPopupWidth}"
-                               MaxHeight="{TemplateBinding MaxPopupHeight}"
-                               IsOpen="{Binding IsChecked, ElementName=PART_BUTTON}"
-                               Placement="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Placement, FallbackValue={x:Static PlacementMode.Bottom}}"
-                               StaysOpen="True">
-                            <Popup.Style>
-                                <Style TargetType="{x:Type Popup}">
-                                    <Setter Property="PlacementTarget" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=PlacementTarget}" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=PlacementTarget}" Value="{x:Null}">
-                                            <Setter Property="PlacementTarget" Value="{Binding ElementName=PART_BUTTON}" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </Popup.Style>
+                            <Popup x:Name="PART_popup"
+                                   AllowsTransparency="True"
+                                   HorizontalOffset="-12"
+                                   VerticalOffset="-6"
+                                   IsOpen="{Binding IsChecked, ElementName=PART_BUTTON}"
+                                   Placement="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Placement, FallbackValue={x:Static PlacementMode.Bottom}}"
+                                   StaysOpen="True">
+                                <Popup.Style>
+                                    <Style TargetType="{x:Type Popup}">
+                                        <Setter Property="PlacementTarget" Value="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=PlacementTarget}"/>
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=PlacementTarget}" Value="{x:Null}">
+                                                <Setter Property="PlacementTarget" Value="{Binding ElementName=PART_BUTTON}"/>
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Popup.Style>
 
-                            <Border Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-                                    BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
-                                    BorderThickness="1">
-                                <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto"/>
-                                        <RowDefinition Height="Auto"/>
-                                    </Grid.RowDefinitions>
-                                    <StackPanel Grid.Row="0" Orientation="Horizontal">
-
-                                        <!-- Hour drum column -->
-                                        <Grid Width="60">
+                                <!-- 外側の余白は影のためのもの。大きさの指定は面に効かせる -->
+                                <Grid Margin="12,10,12,14"
+                                      Width="{TemplateBinding PopupWidth}"
+                                      Height="{TemplateBinding PopupHeight}"
+                                      MinWidth="{TemplateBinding MinPopupWidth}"
+                                      MinHeight="{TemplateBinding MinPopupHeight}"
+                                      MaxWidth="{TemplateBinding MaxPopupWidth}"
+                                      MaxHeight="{TemplateBinding MaxPopupHeight}"
+                                      KeyboardNavigation.TabNavigation="Cycle"
+                                      KeyboardNavigation.DirectionalNavigation="Contained">
+                                    <Border Style="{StaticResource commonSurfaceShadowStyle}"/>
+                                    <Border Style="{StaticResource commonSurfaceStyle}">
+                                        <Grid Margin="8,6,8,8">
                                             <Grid.RowDefinitions>
-                                                <RowDefinition Height="32"/>
-                                                <RowDefinition Height="96"/>
-                                                <RowDefinition Height="32"/>
+                                                <RowDefinition/>
+                                                <RowDefinition Height="Auto"/>
                                             </Grid.RowDefinitions>
-                                            <RepeatButton x:Name="PART_hour_up" Grid.Row="0" Style="{StaticResource TimePickerDrumRepeatButtonStyle}">
-                                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xe971;" HorizontalAlignment="Center"/>
-                                            </RepeatButton>
-                                            <Grid Grid.Row="1" ClipToBounds="True" x:Name="PART_hour_container" Background="Transparent">
+                                            <!-- 現在の時刻の帯 -->
+                                            <Border Height="32" CornerRadius="6" Opacity="0.07" VerticalAlignment="Center"
+                                                    Background="{DynamicResource FrostNova.Brush.Text}"/>
+                                            <Grid HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+
+                                            <!-- 時 -->
+                                            <Grid Grid.Column="0" Width="56">
                                                 <Grid.RowDefinitions>
-                                                    <RowDefinition Height="32"/>
-                                                    <RowDefinition Height="32"/>
-                                                    <RowDefinition Height="32"/>
+                                                    <RowDefinition Height="26"/>
+                                                    <RowDefinition Height="96"/>
+                                                    <RowDefinition Height="26"/>
                                                 </Grid.RowDefinitions>
-                                                <TextBlock x:Name="PART_hour_r0" Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Opacity="0.5" Cursor="Hand"/>
-                                                <TextBlock x:Name="PART_hour_r1" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
-                                                <TextBlock x:Name="PART_hour_r2" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Opacity="0.5" Cursor="Hand"/>
-                                                <Border Grid.Row="1" Height="32"
-                                                        BorderBrush="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"
-                                                        BorderThickness="0,1,0,1"
-                                                        IsHitTestVisible="False"/>
+                                                <RepeatButton x:Name="PART_hour_up" AutomationProperties.Name="{x:Static local:ControlText.IncreaseHour}" Style="{StaticResource timePickerStepButtonStyle}">
+                                                    <Path Style="{StaticResource commonChevronUpStyle}"/>
+                                                </RepeatButton>
+                                                <Grid x:Name="PART_hour_container" Grid.Row="1" Focusable="True" FocusVisualStyle="{x:Null}"
+                                                      AutomationProperties.Name="{x:Static local:ControlText.Hour}" Background="Transparent" ClipToBounds="True">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition/>
+                                                        <RowDefinition/>
+                                                        <RowDefinition/>
+                                                    </Grid.RowDefinitions>
+                                                    <Border x:Name="hourFocus" Grid.Row="1" CornerRadius="6" BorderThickness="2" BorderBrush="Transparent"/>
+                                                    <TextBlock x:Name="PART_hour_r0" Style="{StaticResource timePickerSideTextStyle}"/>
+                                                    <TextBlock x:Name="PART_hour_r1" Grid.Row="1" Style="{StaticResource timePickerCurrentTextStyle}"/>
+                                                    <TextBlock x:Name="PART_hour_r2" Grid.Row="2" Style="{StaticResource timePickerSideTextStyle}"/>
+                                                </Grid>
+                                                <RepeatButton x:Name="PART_hour_down" Grid.Row="2" AutomationProperties.Name="{x:Static local:ControlText.DecreaseHour}" Style="{StaticResource timePickerStepButtonStyle}">
+                                                    <Path Style="{StaticResource commonChevronDownStyle}"/>
+                                                </RepeatButton>
                                             </Grid>
-                                            <RepeatButton x:Name="PART_hour_down" Grid.Row="2" Style="{StaticResource TimePickerDrumRepeatButtonStyle}">
-                                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xe972;" HorizontalAlignment="Center"/>
-                                            </RepeatButton>
-                                        </Grid>
+                                            <TextBlock Grid.Column="1" Style="{StaticResource timePickerColonStyle}"/>
 
-                                        <Border Width="1" Margin="0,8"
-                                                Background="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"/>
-
-                                        <!-- Minute drum column -->
-                                        <Grid Width="60">
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="32"/>
-                                                <RowDefinition Height="96"/>
-                                                <RowDefinition Height="32"/>
-                                            </Grid.RowDefinitions>
-                                            <RepeatButton x:Name="PART_minute_up" Grid.Row="0" Style="{StaticResource TimePickerDrumRepeatButtonStyle}">
-                                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xe971;" HorizontalAlignment="Center"/>
-                                            </RepeatButton>
-                                            <Grid Grid.Row="1" ClipToBounds="True" x:Name="PART_minute_container" Background="Transparent">
+                                            <!-- 分 -->
+                                            <Grid Grid.Column="2" Width="56">
                                                 <Grid.RowDefinitions>
-                                                    <RowDefinition Height="32"/>
-                                                    <RowDefinition Height="32"/>
-                                                    <RowDefinition Height="32"/>
+                                                    <RowDefinition Height="26"/>
+                                                    <RowDefinition Height="96"/>
+                                                    <RowDefinition Height="26"/>
                                                 </Grid.RowDefinitions>
-                                                <TextBlock x:Name="PART_minute_r0" Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Opacity="0.5" Cursor="Hand"/>
-                                                <TextBlock x:Name="PART_minute_r1" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
-                                                <TextBlock x:Name="PART_minute_r2" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Opacity="0.5" Cursor="Hand"/>
-                                                <Border Grid.Row="1" Height="32"
-                                                        BorderBrush="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"
-                                                        BorderThickness="0,1,0,1"
-                                                        IsHitTestVisible="False"/>
+                                                <RepeatButton x:Name="PART_minute_up" AutomationProperties.Name="{x:Static local:ControlText.IncreaseMinute}" Style="{StaticResource timePickerStepButtonStyle}">
+                                                    <Path Style="{StaticResource commonChevronUpStyle}"/>
+                                                </RepeatButton>
+                                                <Grid x:Name="PART_minute_container" Grid.Row="1" Focusable="True" FocusVisualStyle="{x:Null}"
+                                                      AutomationProperties.Name="{x:Static local:ControlText.Minute}" Background="Transparent" ClipToBounds="True">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition/>
+                                                        <RowDefinition/>
+                                                        <RowDefinition/>
+                                                    </Grid.RowDefinitions>
+                                                    <Border x:Name="minuteFocus" Grid.Row="1" CornerRadius="6" BorderThickness="2" BorderBrush="Transparent"/>
+                                                    <TextBlock x:Name="PART_minute_r0" Style="{StaticResource timePickerSideTextStyle}"/>
+                                                    <TextBlock x:Name="PART_minute_r1" Grid.Row="1" Style="{StaticResource timePickerCurrentTextStyle}"/>
+                                                    <TextBlock x:Name="PART_minute_r2" Grid.Row="2" Style="{StaticResource timePickerSideTextStyle}"/>
+                                                </Grid>
+                                                <RepeatButton x:Name="PART_minute_down" Grid.Row="2" AutomationProperties.Name="{x:Static local:ControlText.DecreaseMinute}" Style="{StaticResource timePickerStepButtonStyle}">
+                                                    <Path Style="{StaticResource commonChevronDownStyle}"/>
+                                                </RepeatButton>
                                             </Grid>
-                                            <RepeatButton x:Name="PART_minute_down" Grid.Row="2" Style="{StaticResource TimePickerDrumRepeatButtonStyle}">
-                                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xe972;" HorizontalAlignment="Center"/>
-                                            </RepeatButton>
-                                        </Grid>
+                                            <TextBlock Grid.Column="3" Style="{StaticResource timePickerColonStyle}"
+                                                       Visibility="{TemplateBinding IsShowSecond, Converter={StaticResource timePickerVisibilityConverter}}"/>
 
-                                        <!-- Second drum column (IsShowSecond=True のときのみ表示) -->
-                                        <Border Width="1" Margin="0,8"
-                                                Background="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}">
-                                            <Border.Style>
-                                                <Style TargetType="Border">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=IsShowSecond}" Value="True">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Border.Style>
-                                        </Border>
-
-                                        <Grid Width="60">
-                                            <Grid.Style>
-                                                <Style TargetType="Grid">
-                                                    <Setter Property="Visibility" Value="Collapsed"/>
-                                                    <Style.Triggers>
-                                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=IsShowSecond}" Value="True">
-                                                            <Setter Property="Visibility" Value="Visible"/>
-                                                        </DataTrigger>
-                                                    </Style.Triggers>
-                                                </Style>
-                                            </Grid.Style>
-                                            <Grid.RowDefinitions>
-                                                <RowDefinition Height="32"/>
-                                                <RowDefinition Height="96"/>
-                                                <RowDefinition Height="32"/>
-                                            </Grid.RowDefinitions>
-                                            <RepeatButton x:Name="PART_second_up" Grid.Row="0" Style="{StaticResource TimePickerDrumRepeatButtonStyle}">
-                                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xe971;" HorizontalAlignment="Center"/>
-                                            </RepeatButton>
-                                            <Grid Grid.Row="1" ClipToBounds="True" x:Name="PART_second_container" Background="Transparent">
+                                            <!-- 秒 -->
+                                            <Grid Grid.Column="4" Width="56" Visibility="{TemplateBinding IsShowSecond, Converter={StaticResource timePickerVisibilityConverter}}">
                                                 <Grid.RowDefinitions>
-                                                    <RowDefinition Height="32"/>
-                                                    <RowDefinition Height="32"/>
-                                                    <RowDefinition Height="32"/>
+                                                    <RowDefinition Height="26"/>
+                                                    <RowDefinition Height="96"/>
+                                                    <RowDefinition Height="26"/>
                                                 </Grid.RowDefinitions>
-                                                <TextBlock x:Name="PART_second_r0" Grid.Row="0" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Opacity="0.5" Cursor="Hand"/>
-                                                <TextBlock x:Name="PART_second_r1" Grid.Row="1" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/>
-                                                <TextBlock x:Name="PART_second_r2" Grid.Row="2" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="13" Opacity="0.5" Cursor="Hand"/>
-                                                <Border Grid.Row="1" Height="32"
-                                                        BorderBrush="{DynamicResource {x:Static SystemColors.HighlightBrushKey}}"
-                                                        BorderThickness="0,1,0,1"
-                                                        IsHitTestVisible="False"/>
+                                                <RepeatButton x:Name="PART_second_up" AutomationProperties.Name="{x:Static local:ControlText.IncreaseSecond}" Style="{StaticResource timePickerStepButtonStyle}">
+                                                    <Path Style="{StaticResource commonChevronUpStyle}"/>
+                                                </RepeatButton>
+                                                <Grid x:Name="PART_second_container" Grid.Row="1" Focusable="True" FocusVisualStyle="{x:Null}"
+                                                      AutomationProperties.Name="{x:Static local:ControlText.Second}" Background="Transparent" ClipToBounds="True">
+                                                    <Grid.RowDefinitions>
+                                                        <RowDefinition/>
+                                                        <RowDefinition/>
+                                                        <RowDefinition/>
+                                                    </Grid.RowDefinitions>
+                                                    <Border x:Name="secondFocus" Grid.Row="1" CornerRadius="6" BorderThickness="2" BorderBrush="Transparent"/>
+                                                    <TextBlock x:Name="PART_second_r0" Style="{StaticResource timePickerSideTextStyle}"/>
+                                                    <TextBlock x:Name="PART_second_r1" Grid.Row="1" Style="{StaticResource timePickerCurrentTextStyle}"/>
+                                                    <TextBlock x:Name="PART_second_r2" Grid.Row="2" Style="{StaticResource timePickerSideTextStyle}"/>
+                                                </Grid>
+                                                <RepeatButton x:Name="PART_second_down" Grid.Row="2" AutomationProperties.Name="{x:Static local:ControlText.DecreaseSecond}" Style="{StaticResource timePickerStepButtonStyle}">
+                                                    <Path Style="{StaticResource commonChevronDownStyle}"/>
+                                                </RepeatButton>
                                             </Grid>
-                                            <RepeatButton x:Name="PART_second_down" Grid.Row="2" Style="{StaticResource TimePickerDrumRepeatButtonStyle}">
-                                                <TextBlock FontFamily="Segoe Fluent Icons" Text="&#xe972;" HorizontalAlignment="Center"/>
-                                            </RepeatButton>
+                                            </Grid>
+                                            <Button x:Name="PART_ok" Grid.Row="1" Content="OK" Margin="0,8,0,0"
+                                                    Style="{StaticResource commonPrimaryButtonStyle}"/>
                                         </Grid>
-
-                                    </StackPanel>
-
-                                    <!-- 確定 / キャンセル -->
-                                    <StackPanel Grid.Row="1" Orientation="Horizontal"
-                                                HorizontalAlignment="Center" Margin="4,4,4,4">
-                                        <!--<Button x:Name="PART_cancel" Content="Cancel"
-                                                MinWidth="64" Margin="0,0,4,0" Padding="8,4"/>-->
-                                        <Button x:Name="PART_ok" Content="OK"
-                                                MinWidth="64" Padding="8,4"/>
-                                    </StackPanel>
-
+                                    </Border>
                                 </Grid>
-                            </Border>
-                        </Popup>
-                    </Grid>
+                            </Popup>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlHoverBorder}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="border" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                        <!-- 開いている間のクリックは、外側のクリックとして閉じるだけにする -->
+                        <Trigger SourceName="PART_popup" Property="IsOpen" Value="True">
+                            <Setter TargetName="PART_BUTTON" Property="IsHitTestVisible" Value="False"/>
+                        </Trigger>
+                        <Trigger SourceName="PART_hour_container" Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="hourFocus" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                        </Trigger>
+                        <Trigger SourceName="PART_minute_container" Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="minuteFocus" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                        </Trigger>
+                        <Trigger SourceName="PART_second_container" Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="secondFocus" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>

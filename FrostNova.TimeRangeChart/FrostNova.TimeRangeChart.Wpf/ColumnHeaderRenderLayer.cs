@@ -28,6 +28,16 @@ public class ColumnHeaderRenderLayer : FrameworkElement
         get; internal set;
     }
 
+    /// <summary>Fill of the header band. The labels are drawn over it.</summary>
+    public Brush? Background
+    {
+        get => (Brush?)GetValue(BackgroundProperty);
+        set => SetValue(BackgroundProperty, value);
+    }
+    public static readonly DependencyProperty BackgroundProperty =
+        Panel.BackgroundProperty.AddOwner(typeof(ColumnHeaderRenderLayer),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.AffectsRender));
+
     private double SummaryHeight =>
         (ParentChart != null && ParentChart.ShowSummaryHeader) ? Math.Max(0, ParentChart.SummaryHeaderHeight) : 0;
 
@@ -40,8 +50,9 @@ public class ColumnHeaderRenderLayer : FrameworkElement
 
         if (ParentChart == null || ParentChart._chart == null) return;
 
-        var borderPen = new Pen(ParentChart.RuledLineFill, ParentChart.RuledLineThickness);
-        borderPen.Freeze();
+        var snap = new RuledLineSnap(ParentChart.RuledLineThickness, VisualTreeHelper.GetDpi(this).PixelsPerDip);
+        var linePen = snap.CreatePen(ParentChart.RuledLineFill);
+        double offset = GetHorizontalOffset();
 
         var ticks = ParentChart._chart.TimeTicks;
         if (ticks == null || ticks.Count == 0) return;
@@ -50,33 +61,138 @@ public class ColumnHeaderRenderLayer : FrameworkElement
         double baseH = BaseHeight;
 
         // ヘッダ全域をヒットテスト可能にする（列ヘッダクリックイベント用）。
-        drawingContext.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize));
+        drawingContext.DrawRectangle(Background ?? Brushes.Transparent, null, new Rect(RenderSize));
 
-        // 下段：各目盛りのラベル（従来動作）。列幅は隣接目盛りの LeftPoint 差で求める。
-        for (int i = 0; i < ticks.Count - 1; i++)
+        // 下段：各目盛りのラベル。列幅は隣接目盛りの LeftPoint 差で求める。
+        // 見えている列だけ描く（1年分を時間単位で並べると目盛りが数千になるため）。
+        double viewStart = offset;
+        double viewEnd = offset + GetViewportWidth();
+        var selector = ParentChart.HeaderBrushSelector;
+        bool onLine = ParentChart.HeaderLabelPlacement == HeaderLabelPlacement.Line;
+        int step = onLine ? GetLabelStep(ticks) : 1;
+        int count = onLine ? ticks.Count : ticks.Count - 1; // 線に付けるときは右端の線にも付ける
+        DrawSubTicks(drawingContext, ticks, snap, linePen, offset, viewStart, viewEnd, onLine);
+        for (int i = 0; i < count; i++)
         {
             if (ticks[i] is not RuledLineData t) continue;
-            double colWidth = ticks[i + 1].LeftPoint - t.LeftPoint;
-            var band = new Rect(t.LeftPoint, summaryH, Math.Max(0, colWidth), baseH);
-            DrawCellText(drawingContext, t.FormattedText, band);
-            drawingContext.DrawRectangle(Brushes.Transparent, borderPen, band);
+            double right = i < ticks.Count - 1 ? ticks[i + 1].LeftPoint : double.PositiveInfinity;
+            if (right < viewStart) continue;
+            // 線に付けるラベルは線の左にもはみ出すので、1列先まで描く。
+            if ((onLine && i > 0 ? ticks[i - 1].LeftPoint : t.LeftPoint) > viewEnd) break;
+
+            // 文字はテーマを切り替える前に作られていることがあるので、色は描くときに決める。
+            var brush = selector?.Invoke(ParentChart._chart, t.DateValue.Date) ?? ParentChart.Foreground ?? Brushes.Black;
+            t.FormattedText?.SetForegroundBrush(brush);
+
+            if (onLine)
+            {
+                // 文字に線が重ならないよう、線は下端の短い印だけにする。
+                bool labeled = i % step == 0;
+                if (labeled && t.FormattedText != null)
+                {
+                    drawingContext.DrawText(t.FormattedText,
+                        new Point(GetLineLabelLeft(ticks, i), summaryH + (baseH - MarkLength - t.FormattedText.Height) / 2));
+                }
+                double mark = i == ticks.Count - 1 ? snap.Before(t.LeftPoint, offset) : snap.After(t.LeftPoint, offset);
+                drawingContext.DrawLine(linePen, new Point(mark, summaryH + baseH - (labeled ? MarkLength : MarkLength / 2)), new Point(mark, summaryH + baseH));
+                continue;
+            }
+
+            DrawCellText(drawingContext, t.FormattedText, new Rect(t.LeftPoint, summaryH, Math.Max(0, right - t.LeftPoint), baseH));
+
+            double x = snap.After(t.LeftPoint, offset);
+            drawingContext.DrawLine(linePen, new Point(x, summaryH), new Point(x, summaryH + baseH));
         }
 
         // 上段：粗単位でグループ化し、ラベルを左端スティッキーで描画。
         if (summaryH > 0)
         {
-            DrawSummaryTier(drawingContext, ticks, summaryH, borderPen);
+            DrawSummaryTier(drawingContext, ticks, summaryH, offset, snap, linePen);
         }
+
+        // 段の境目、右端、下端の線
+        double end = ticks[^1].LeftPoint;
+        double endX = snap.Before(end, offset);
+        drawingContext.DrawLine(linePen, new Point(endX, 0), new Point(endX, onLine ? summaryH : summaryH + baseH));
+        if (summaryH > 0)
+        {
+            double middle = snap.Before(summaryH);
+            drawingContext.DrawLine(linePen, new Point(0, middle), new Point(end, middle));
+        }
+        double bottom = snap.Before(Math.Max(summaryH + baseH, RenderSize.Height));
+        drawingContext.DrawLine(linePen, new Point(0, bottom), new Point(Math.Max(end, RenderSize.Width), bottom));
     }
 
-    private void DrawSummaryTier(DrawingContext dc, IList<IRuledLine> ticks, double summaryH, Pen borderPen)
+    /// <summary>Draws the marks of the minor ticks, and their labels when all of them fit.</summary>
+    private void DrawSubTicks(DrawingContext dc, IList<IRuledLine> ticks, RuledLineSnap snap, Pen linePen,
+        double offset, double viewStart, double viewEnd, bool onLine)
+    {
+        var chart = ParentChart!._chart!;
+        double bottom = SummaryHeight + BaseHeight;
+        string? format = onLine ? ParentChart.SubScaleFormat : null;
+        double spacing = chart.GetSubTickSpacing();
+        double mainWidth = ticks.OfType<RuledLineData>().FirstOrDefault()?.FormattedText?.Width ?? 0;
+        var typeface = new Typeface(ParentChart.FontFamily, ParentChart.FontStyle, ParentChart.FontWeight, ParentChart.FontStretch);
+        double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+
+        dc.PushOpacity(0.7);
+        foreach (var (time, left) in chart.GetSubTicks(viewStart, viewEnd, MarkLength))
+        {
+            double x = snap.After(left, offset);
+            dc.DrawLine(linePen, new Point(x, bottom - MarkLength / 2), new Point(x, bottom));
+
+            if (string.IsNullOrEmpty(format)) continue;
+            var text = new FormattedText(time.ToString(format, CultureInfo.CurrentCulture), CultureInfo.CurrentCulture,
+                FlowDirection.LeftToRight, typeface, ParentChart.FontSize, ParentChart.Foreground ?? Brushes.Black, dpi);
+            // 両端のラベルは半分ずれて内側に入るので、その分も空ける。
+            if (spacing < Math.Max(mainWidth, text.Width) + text.Width / 2 + 6)
+            {
+                format = null;
+                continue;
+            }
+            dc.DrawText(text, new Point(left - text.Width / 2, SummaryHeight + (BaseHeight - MarkLength - text.Height) / 2));
+        }
+        dc.Pop();
+    }
+
+    /// <summary>Length of the mark that ties a label to its ruled line.</summary>
+    private const double MarkLength = 4;
+
+    /// <summary>
+    /// Left edge of the label that belongs to the ruled line <paramref name="index"/>.
+    /// The labels at both ends are moved inside, where they are not cut off.
+    /// </summary>
+    private static double GetLineLabelLeft(IList<IRuledLine> ticks, int index)
+    {
+        double width = (ticks[index] as RuledLineData)?.FormattedText?.Width ?? 0;
+        double left = ticks[index].LeftPoint - width / 2;
+        double end = ticks[^1].LeftPoint;
+        return Math.Max(ticks[0].LeftPoint + 2, Math.Min(left, end - width - 2));
+    }
+
+    /// <summary>
+    /// Every how many lines a label fits. It depends only on the widths, not on the scroll position,
+    /// so labels do not appear and disappear while scrolling.
+    /// </summary>
+    private static int GetLabelStep(IList<IRuledLine> ticks)
+    {
+        if (ticks.Count < 2) return 1;
+        double column = (ticks[^1].LeftPoint - ticks[0].LeftPoint) / (ticks.Count - 1);
+        double label = ticks.OfType<RuledLineData>().Max(t => t.FormattedText?.Width ?? 0);
+        // One and a half, because the labels at both ends are moved by half their width.
+        return column > 0 ? Math.Max(1, (int)Math.Ceiling((label * 1.5 + 6) / column)) : 1;
+    }
+
+    private void DrawSummaryTier(DrawingContext dc, IList<IRuledLine> ticks, double summaryH,
+        double offset, RuledLineSnap snap, Pen linePen)
     {
         int n = ticks.Count;
         if (n < 2) return;
 
         string fmt = GetEffectiveSummaryFormat();
-        double offset = GetHorizontalOffset();
-        var tf = new Typeface(ParentChart!.FontFamily, ParentChart.FontStyle, ParentChart.FontWeight, ParentChart.FontStretch);
+        // 目盛りより上の階層なので、既定の太さのときは少し太くする。
+        var weight = ParentChart!.FontWeight == FontWeights.Normal ? FontWeights.SemiBold : ParentChart.FontWeight;
+        var tf = new Typeface(ParentChart.FontFamily, ParentChart.FontStyle, weight, ParentChart.FontStretch);
         double dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
         Brush fg = ParentChart.SummaryHeaderForeground ?? ParentChart.Foreground ?? Brushes.Black;
 
@@ -91,7 +207,7 @@ public class ColumnHeaderRenderLayer : FrameworkElement
             {
                 double groupLeft = ticks[groupStart].LeftPoint;
                 double groupRight = ticks[col].LeftPoint;
-                DrawSummaryGroup(dc, groupKey, groupLeft, groupRight, summaryH, offset, tf, dpi, fg, borderPen);
+                DrawSummaryGroup(dc, groupKey, groupLeft, groupRight, summaryH, offset, tf, dpi, fg, snap, linePen);
                 groupStart = col;
                 groupKey = key!;
             }
@@ -99,12 +215,13 @@ public class ColumnHeaderRenderLayer : FrameworkElement
     }
 
     private void DrawSummaryGroup(DrawingContext dc, string label, double groupLeft, double groupRight,
-        double summaryH, double offset, Typeface tf, double dpi, Brush fg, Pen borderPen)
+        double summaryH, double offset, Typeface tf, double dpi, Brush fg, RuledLineSnap snap, Pen linePen)
     {
         double groupWidth = Math.Max(0, groupRight - groupLeft);
 
-        // グループの枠（上段の帯）
-        dc.DrawRectangle(Brushes.Transparent, borderPen, new Rect(groupLeft, 0, groupWidth, summaryH));
+        // グループの境目
+        double line = snap.After(groupLeft, offset);
+        dc.DrawLine(linePen, new Point(line, 0), new Point(line, summaryH));
 
         if (string.IsNullOrEmpty(label) || groupWidth <= 0) return;
 
@@ -162,6 +279,30 @@ public class ColumnHeaderRenderLayer : FrameworkElement
         return 0;
     }
 
+    private double GetViewportWidth()
+    {
+        for (var p = VisualTreeHelper.GetParent(this); p != null; p = VisualTreeHelper.GetParent(p))
+            if (p is ScrollViewer sv) return sv.ViewportWidth;
+        return double.PositiveInfinity;
+    }
+
+    /// <summary>
+    /// A label on a ruled line also covers the end of the previous column.
+    /// Clicking there means the column that the label names.
+    /// </summary>
+    private double SnapToLabel(IList<IRuledLine> ticks, double x)
+    {
+        if (ParentChart!.HeaderLabelPlacement != HeaderLabelPlacement.Line) return x;
+
+        int step = GetLabelStep(ticks);
+        for (int i = 0; i < ticks.Count - 1; i += step)
+        {
+            if (ticks[i].LeftPoint <= x) continue;
+            return GetLineLabelLeft(ticks, i) <= x ? ticks[i].LeftPoint : x;
+        }
+        return x;
+    }
+
     protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
     {
         base.OnMouseLeftButtonDown(e);
@@ -170,7 +311,7 @@ public class ColumnHeaderRenderLayer : FrameworkElement
         var pos = e.GetPosition(this);
         bool isSummary = ParentChart.ShowSummaryHeader && pos.Y < SummaryHeight;
 
-        if (TryGetClickRange(ticks, pos.X, isSummary, out var clicked, out var rangeStart, out var rangeEnd))
+        if (TryGetClickRange(ticks, isSummary ? pos.X : SnapToLabel(ticks, pos.X), isSummary, out var clicked, out var rangeStart, out var rangeEnd))
         {
             ParentChart.RaiseColumnHeaderClick(clicked, rangeStart, rangeEnd, isSummary);
             e.Handled = true;

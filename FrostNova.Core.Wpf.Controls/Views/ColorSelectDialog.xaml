@@ -12,32 +12,36 @@
         WindowStyle="None"
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type={x:Type vm:ColorSelectDialogViewModel},IsDesignTimeCreatable=True}"
-        Title="ColorSelectDialog" Height="340" Width="320">
+        Title="ColorSelectDialog" SizeToContent="Height" Width="350">
+    <Window.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+        </ResourceDictionary>
+    </Window.Resources>
     <i:Interaction.Behaviors>
-        <behaviors:WindowDragMoveBehavior />
+        <!-- 入力欄での単語選択などで閉じないようにする -->
+        <behaviors:WindowDragMoveBehavior IsCloseDoubleClick="False" />
     </i:Interaction.Behaviors>
-    <Border BorderBrush="#ADADAD"
-            BorderThickness="1"
-            CornerRadius="3">
-        <Grid>
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition />
-                <RowDefinition Height="36"/>
-            </Grid.RowDefinitions>
-            <local:ColorPalette Background="White" Height="80"
-                                SelectedColor="{Binding SelectedColor, Mode=TwoWay}"
-                                SetRecentlyUsedColorsFunc="{Binding SetRecentlyUsedColorsFunc}"
-                                RecentlyUsedColors="{Binding RecentlyUsedList}" />
-            <local:ColorSelector Grid.Row="1" x:Name="colorSelecter"
-                                 SelectedColor="{Binding SelectedColor, Mode=TwoWay}"
-                                 OldColor="{Binding OldColor}" />
-            <StackPanel Grid.Row="2" Orientation="Horizontal" HorizontalAlignment="Right"
-                        VerticalAlignment="Center" Margin="0,0,8,0"
-                        Background="White">
-                <Button x:Name="okButton" Width="70" Content="OK" Margin="0,0,4,0" Command="{Binding CloseCommand}" />
-                <Button x:Name="cancelButton" Width="70" Content="キャンセル" Command="{Binding CloseCancelCommand}" />
+    <!-- ウィンドウ自体は透明なので、背景はここで全面を塗る。外側の余白は影のためのもの -->
+    <Grid Margin="12,10,12,14">
+        <Border Style="{StaticResource commonSurfaceShadowStyle}"/>
+        <Border Style="{StaticResource commonSurfaceStyle}">
+            <StackPanel Margin="2" KeyboardNavigation.TabNavigation="Cycle">
+                <local:ColorPalette SelectedColor="{Binding SelectedColor, Mode=TwoWay}"
+                                    SetRecentlyUsedColorsFunc="{Binding SetRecentlyUsedColorsFunc}"
+                                    RecentlyUsedColors="{Binding RecentlyUsedList}" />
+                <local:ColorSelector x:Name="colorSelecter"
+                                     SelectedColor="{Binding SelectedColor, Mode=TwoWay}"
+                                     OldColor="{Binding OldColor}" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="12,2,12,10">
+                    <Button x:Name="okButton" Content="OK" Margin="0,0,8,0" IsDefault="True"
+                            Style="{StaticResource commonPrimaryButtonStyle}" Command="{Binding CloseCommand}" />
+                    <Button x:Name="cancelButton" Content="{x:Static local:ControlText.Cancel}" IsCancel="True"
+                            Style="{StaticResource commonButtonStyle}" Command="{Binding CloseCancelCommand}" />
+                </StackPanel>
             </StackPanel>
-        </Grid>
-    </Border>
+        </Border>
+    </Grid>
 </Window>

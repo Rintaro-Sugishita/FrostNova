@@ -2,6 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls">
     <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/ColorPaletteStyle.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/ColorSelectorStyle.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf;component/Resources/Converters.xaml" />
@@ -13,40 +14,43 @@
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:ColorPicker}">
                     <Grid>
+                        <!-- 半透明の色が分かるように敷く -->
+                        <Border CornerRadius="2" Background="{StaticResource transparencyCheckerBrush}"/>
+
                         <!-- ToggleButton: 選択色を背景に表示 -->
-                        <ToggleButton x:Name="PART_BUTTON"
-                                      Background="{TemplateBinding SelectedColor,
-                                                   Converter={StaticResource colorToSolidBrushConverter},
-                                                   ConverterParameter=Colors.White}"
-                                      Foreground="{TemplateBinding SelectedColor,
-                                                   Converter={StaticResource foregroundBrushConverter}}">
+                        <ToggleButton x:Name="PART_BUTTON" AutomationProperties.Name="{x:Static local:ControlText.SelectColor}">
                             <ToggleButton.Style>
                                 <Style BasedOn="{StaticResource FrostNovaToggleButtonStyle}" TargetType="{x:Type ToggleButton}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ElementName=PART_popup, Path=IsOpen}" Value="True">
-                                            <Setter Property="IsHitTestVisible" Value="False"/>
-                                        </DataTrigger>
-                                    </Style.Triggers>
+                                    <Setter Property="FocusVisualStyle" Value="{StaticResource commonFocusVisualStyle}"/>
+                                    <Setter Property="Background" Value="{Binding SelectedColor, RelativeSource={RelativeSource AncestorType={x:Type local:ColorPicker}}, Converter={StaticResource colorToSolidBrushConverter}}"/>
+                                    <Setter Property="Foreground" Value="{Binding SelectedColor, RelativeSource={RelativeSource AncestorType={x:Type local:ColorPicker}}, Converter={StaticResource foregroundBrushConverter}}"/>
                                     <Setter Property="ContentTemplate">
                                         <Setter.Value>
                                             <DataTemplate>
-                                                <TextBlock FontFamily="Segoe Fluent Icons"
+                                                <TextBlock FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
                                                            Foreground="{Binding RelativeSource={RelativeSource AncestorType={x:Type ToggleButton}}, Path=Foreground}">&#xe790;</TextBlock>
                                             </DataTemplate>
                                         </Setter.Value>
                                     </Setter>
+                                    <Style.Triggers>
+                                        <!-- 色が未選択のときはテーマの色で描く -->
+                                        <DataTrigger Binding="{Binding SelectedColor, RelativeSource={RelativeSource AncestorType={x:Type local:ColorPicker}}}" Value="{x:Null}">
+                                            <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}"/>
+                                            <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+                                        </DataTrigger>
+                                        <DataTrigger Binding="{Binding ElementName=PART_popup, Path=IsOpen}" Value="True">
+                                            <Setter Property="IsHitTestVisible" Value="False"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
                                 </Style>
                             </ToggleButton.Style>
                         </ToggleButton>
 
                         <!-- Popup -->
                         <Popup x:Name="PART_popup"
-                               Width="{TemplateBinding PopupWidth}"
-                               Height="{TemplateBinding PopupHeight}"
-                               MinWidth="{TemplateBinding MinPopupWidth}"
-                               MinHeight="{TemplateBinding MinPopupHeight}"
-                               MaxWidth="{TemplateBinding MaxPopupWidth}"
-                               MaxHeight="{TemplateBinding MaxPopupHeight}"
+                               AllowsTransparency="True"
+                               HorizontalOffset="-12"
+                               VerticalOffset="-6"
                                IsOpen="{Binding IsChecked, ElementName=PART_BUTTON}"
                                Placement="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=Placement, FallbackValue={x:Static PlacementMode.Bottom}}"
                                StaysOpen="False">
@@ -64,34 +68,38 @@
                                 </Style>
                             </Popup.Style>
 
-                            <Border Background="{DynamicResource {x:Static SystemColors.WindowBrushKey}}"
-                                    BorderBrush="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"
-                                    BorderThickness="1">
-                                <StackPanel>
-                                    <!-- パレット -->
-                                    <local:ColorPalette
-                                        RecentlyUsedColors="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=RecentlyUsedColors, Mode=TwoWay}"
-                                        SelectedColor="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=CurrentPopupColor, Mode=TwoWay}"
-                                        SetRecentlyUsedColorsFunc="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=SetRecentlyUsedColorsFunc}"/>
-
-                                    <!-- セパレーター -->
-                                    <Border Height="1" Background="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"/>
-
-                                    <!-- カラーセレクター -->
-                                    <local:ColorSelector
-                                        x:Name="colorSelecter"
-                                        OldColor="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=OldPopupColor, Mode=TwoWay}"
-                                        SelectedColor="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=CurrentPopupColor, Mode=TwoWay}"/>
-
-                                    <!-- セパレーター -->
-                                    <Border Height="1" Background="{DynamicResource {x:Static SystemColors.ActiveBorderBrushKey}}"/>
-
-                                    <!-- OK ボタン行 -->
-                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="8,6">
-                                        <Button x:Name="PART_OK" Content="OK" MinWidth="64" Padding="8,4"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Border>
+                            <!-- 外側の余白は影のためのもの。大きさの指定は面に効かせる -->
+                            <Grid Margin="12,10,12,14"
+                                  Width="{TemplateBinding PopupWidth}"
+                                  Height="{TemplateBinding PopupHeight}"
+                                  MinWidth="{TemplateBinding MinPopupWidth}"
+                                  MinHeight="{TemplateBinding MinPopupHeight}"
+                                  MaxWidth="{TemplateBinding MaxPopupWidth}"
+                                  MaxHeight="{TemplateBinding MaxPopupHeight}"
+                                  KeyboardNavigation.TabNavigation="Cycle"
+                                  KeyboardNavigation.DirectionalNavigation="Contained">
+                                <Border Style="{StaticResource commonSurfaceShadowStyle}"/>
+                                <Border Style="{StaticResource commonSurfaceStyle}">
+                                    <Grid Margin="2">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto"/>
+                                            <RowDefinition/>
+                                            <RowDefinition Height="Auto"/>
+                                        </Grid.RowDefinitions>
+                                        <local:ColorPalette
+                                            RecentlyUsedColors="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=RecentlyUsedColors, Mode=TwoWay}"
+                                            SelectedColor="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=CurrentPopupColor, Mode=TwoWay}"
+                                            SetRecentlyUsedColorsFunc="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=SetRecentlyUsedColorsFunc}"/>
+                                        <local:ColorSelector
+                                            x:Name="colorSelecter" Grid.Row="1"
+                                            OldColor="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=OldPopupColor, Mode=TwoWay}"
+                                            SelectedColor="{Binding RelativeSource={RelativeSource TemplatedParent}, Path=CurrentPopupColor, Mode=TwoWay}"/>
+                                        <Button x:Name="PART_OK" Grid.Row="2" Content="OK"
+                                                HorizontalAlignment="Right" Margin="12,2,12,10"
+                                                Style="{StaticResource commonPrimaryButtonStyle}"/>
+                                    </Grid>
+                                </Border>
+                            </Grid>
                         </Popup>
                     </Grid>
                 </ControlTemplate>

@@ -179,6 +179,8 @@
                     <TextBox 
                         att:TextBoxInput.IntegerDigits="{Binding ElementName=intDigitText,Path=Text}"
                         att:TextBoxInput.DecimalDigits="{Binding ElementName=decDigitText,Path=Text}"
+                        att:TextBoxInput.Minimum="{Binding ElementName=minimumText,Path=Text}"
+                        att:TextBoxInput.Maximum="{Binding ElementName=maximumText,Path=Text}"
                         att:TextBoxInput.FormatType="{Binding ElementName=inputTypeCombo, Path=SelectedValue}"
                         att:TextBoxInput.DateTimeFormat="{Binding ElementName=dateCombo, Path=SelectedValue}"
                         att:TextBoxInput.AllowedCharTypes="{Binding TestCharType}"
@@ -206,6 +208,8 @@
                         </ComboBox>
                         <TextBox x:Name="intDigitText" >5</TextBox>
                         <TextBox x:Name="decDigitText" >3</TextBox>
+                        <TextBox x:Name="minimumText" att:TextBoxEx.NullPlaceHolderText="Minimum" />
+                        <TextBox x:Name="maximumText" att:TextBoxEx.NullPlaceHolderText="Maximum" />
                         <ComboBox x:Name="dateCombo"
                                   SelectedValuePath="Content"
                                   SelectedIndex="1"
@@ -239,6 +243,10 @@
                     </Grid.ColumnDefinitions>
                     <ctrls:NumericUpDown Height="20" />
                 </Grid>
+            </TabItem>
+
+            <TabItem Header="FontComboBox">
+                <ctrls:FontComboBox Width="300" Margin="20" HorizontalAlignment="Left" VerticalAlignment="Top" />
             </TabItem>
             
             <TabItem Header="Color">
@@ -381,6 +389,12 @@ att:DataGridEx.SaveKey="a1"
                     <Button Command="{Binding RunLongProgressCommand}" Content="Long and process" />
                     <Button Command="{Binding RunIndeterminateProgressCommand}" Content="Long" />
                 </StackPanel>
+            </TabItem>
+            <TabItem Header="New controls">
+                <local:NewControlsView />
+            </TabItem>
+            <TabItem Header="Standard controls">
+                <local:StandardControlsView />
             </TabItem>
         </TabControl>
 

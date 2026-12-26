@@ -1,0 +1,266 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls">
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <!-- 日付の標準コントロール(DatePicker / Calendar) -->
+
+    <Style x:Key="FrostNovaCalendarDayButtonStyle" TargetType="{x:Type CalendarDayButton}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="Height" Value="26"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type CalendarDayButton}">
+                    <Grid Background="Transparent">
+                        <Border x:Name="overlay" Margin="1" CornerRadius="4" Opacity="0" Background="{DynamicResource FrostNova.Brush.Text}"/>
+                        <Border x:Name="face" Margin="1" CornerRadius="4" BorderThickness="1" BorderBrush="Transparent">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <Path x:Name="blackout" Data="M0,8 L10,0" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              Stroke="{DynamicResource FrostNova.Brush.TextSub}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsInactive" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.TextDisabled}"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="overlay" Property="Opacity" Value="0.1"/>
+                        </Trigger>
+                        <Trigger Property="IsHighlighted" Value="True">
+                            <Setter TargetName="overlay" Property="Opacity" Value="0.1"/>
+                        </Trigger>
+                        <Trigger Property="IsToday" Value="True">
+                            <Setter TargetName="face" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                            <Setter Property="FontWeight" Value="SemiBold"/>
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                            <Setter TargetName="face" Property="Background" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Surface}"/>
+                        </Trigger>
+                        <Trigger Property="IsBlackedOut" Value="True">
+                            <Setter TargetName="blackout" Property="Visibility" Value="Visible"/>
+                            <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.TextDisabled}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="face" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Text}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="FrostNovaCalendarButtonStyle" TargetType="{x:Type CalendarButton}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="MinWidth" Value="52"/>
+        <Setter Property="MinHeight" Value="44"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type CalendarButton}">
+                    <Grid Background="Transparent">
+                        <Border x:Name="overlay" Margin="1" CornerRadius="4" Opacity="0" Background="{DynamicResource FrostNova.Brush.Text}"/>
+                        <Border x:Name="face" Margin="1" CornerRadius="4">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsInactive" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.TextDisabled}"/>
+                        </Trigger>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="overlay" Property="Opacity" Value="0.1"/>
+                        </Trigger>
+                        <Trigger Property="HasSelectedDays" Value="True">
+                            <Setter TargetName="face" Property="Background" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Surface}"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="FrostNovaCalendarItemStyle" TargetType="{x:Type CalendarItem}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type CalendarItem}">
+                    <ControlTemplate.Resources>
+                        <DataTemplate x:Key="{x:Static CalendarItem.DayTitleTemplateResourceKey}">
+                            <TextBlock Text="{Binding}" FontSize="11" Margin="0,2,0,4" HorizontalAlignment="Center"
+                                       Foreground="{DynamicResource FrostNova.Brush.TextSub}"/>
+                        </DataTemplate>
+                    </ControlTemplate.Resources>
+                    <Grid x:Name="PART_Root" Margin="6">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="28"/>
+                            <RowDefinition/>
+                        </Grid.RowDefinitions>
+                        <DockPanel>
+                            <Button x:Name="PART_PreviousButton" DockPanel.Dock="Left" Width="28" Focusable="False"
+                                    AutomationProperties.Name="{x:Static local:ControlText.Previous}" Style="{StaticResource commonFlatButtonStyle}">
+                                <Path Data="M4,0 L0,4 L4,8" Style="{StaticResource commonChevronDownStyle}"/>
+                            </Button>
+                            <Button x:Name="PART_NextButton" DockPanel.Dock="Right" Width="28" Focusable="False"
+                                    AutomationProperties.Name="{x:Static local:ControlText.Next}" Style="{StaticResource commonFlatButtonStyle}">
+                                <Path Data="M0,0 L4,4 L0,8" Style="{StaticResource commonChevronDownStyle}"/>
+                            </Button>
+                            <Button x:Name="PART_HeaderButton" Focusable="False" FontWeight="SemiBold" FontSize="13"
+                                    Foreground="{DynamicResource FrostNova.Brush.Text}" Style="{StaticResource commonFlatButtonStyle}"/>
+                        </DockPanel>
+                        <Grid x:Name="PART_MonthView" Grid.Row="1" HorizontalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                        </Grid>
+                        <Grid x:Name="PART_YearView" Grid.Row="1" Visibility="Hidden">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/><ColumnDefinition/><ColumnDefinition/><ColumnDefinition/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition/><RowDefinition/><RowDefinition/>
+                            </Grid.RowDefinitions>
+                        </Grid>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <DataTrigger Binding="{Binding DisplayMode, RelativeSource={RelativeSource AncestorType={x:Type Calendar}}}" Value="Year">
+                            <Setter TargetName="PART_MonthView" Property="Visibility" Value="Hidden"/>
+                            <Setter TargetName="PART_YearView" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                        <DataTrigger Binding="{Binding DisplayMode, RelativeSource={RelativeSource AncestorType={x:Type Calendar}}}" Value="Decade">
+                            <Setter TargetName="PART_MonthView" Property="Visibility" Value="Hidden"/>
+                            <Setter TargetName="PART_YearView" Property="Visibility" Value="Visible"/>
+                        </DataTrigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="FrostNovaCalendarStyle" TargetType="{x:Type Calendar}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Border}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CalendarItemStyle" Value="{StaticResource FrostNovaCalendarItemStyle}"/>
+        <Setter Property="CalendarDayButtonStyle" Value="{StaticResource FrostNovaCalendarDayButtonStyle}"/>
+        <Setter Property="CalendarButtonStyle" Value="{StaticResource FrostNovaCalendarButtonStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type Calendar}">
+                    <StackPanel x:Name="PART_Root" HorizontalAlignment="Center">
+                        <Border CornerRadius="6" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}">
+                            <CalendarItem x:Name="PART_CalendarItem" Style="{TemplateBinding CalendarItemStyle}"/>
+                        </Border>
+                    </StackPanel>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="FrostNovaDatePickerTextBoxStyle" TargetType="{x:Type DatePickerTextBox}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type DatePickerTextBox}">
+                    <Grid Background="Transparent">
+                        <TextBlock x:Name="hint" Margin="6,0" IsHitTestVisible="False" Visibility="Collapsed" TextTrimming="CharacterEllipsis"
+                                   VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                                   Text="{x:Static local:ControlText.SelectDate}" Foreground="{DynamicResource FrostNova.Brush.PlaceholderText}"/>
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="4,0" Padding="0" Focusable="False" Background="Transparent"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="Text" Value=""/>
+                                <Condition Property="IsKeyboardFocused" Value="False"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="hint" Property="Visibility" Value="Visible"/>
+                        </MultiTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <Style x:Key="FrostNovaDatePickerStyle" TargetType="{x:Type DatePicker}">
+        <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.InputBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="IsTodayHighlighted" Value="True"/>
+        <Setter Property="SelectedDateFormat" Value="Short"/>
+        <Setter Property="CalendarStyle" Value="{StaticResource FrostNovaCalendarStyle}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type DatePicker}">
+                    <Border x:Name="border" Style="{StaticResource commonInputBorderStyle}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <Grid x:Name="PART_Root">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない -->
+                            <Border Height="22"/>
+                            <DatePickerTextBox x:Name="PART_TextBox" Style="{StaticResource FrostNovaDatePickerTextBoxStyle}"
+                                               Foreground="{TemplateBinding Foreground}" Focusable="{TemplateBinding Focusable}"
+                                               HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                            <Button x:Name="PART_Button" Grid.Column="1" Width="24" Margin="1" Focusable="False"
+                                    AutomationProperties.Name="{x:Static local:ControlText.OpenCalendar}"
+                                    Style="{StaticResource commonFlatButtonStyle}">
+                                <Path Data="M1,3.5 H12 M3.5,0.5 V2 M9.5,0.5 V2 M2,1.8 H11 A1,1 0 0 1 12,2.8 V11 A1,1 0 0 1 11,12 H2 A1,1 0 0 1 1,11 V2.8 A1,1 0 0 1 2,1.8 Z"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                                      Stroke="{DynamicResource FrostNova.Brush.TextSub}"/>
+                            </Button>
+                            <Popup x:Name="PART_Popup" AllowsTransparency="True" StaysOpen="False" Placement="Bottom" VerticalOffset="3"
+                                   PlacementTarget="{Binding ElementName=border}"/>
+                            <Grid x:Name="PART_DisabledVisual" Visibility="Collapsed"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlHoverBorder}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="border" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+</ResourceDictionary>

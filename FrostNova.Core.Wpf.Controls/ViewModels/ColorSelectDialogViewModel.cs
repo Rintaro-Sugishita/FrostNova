@@ -98,6 +98,9 @@ namespace FrostNova.Core.Wpf.Controls.ViewModels
         }
 
 
+        // One row of the palette.
+        private const int MaxRecentColors = 11;
+
         internal static string GetSavePath()
         {
                 // 引数省略時もプロセス名が使われる(こちらはハンドルを確保せずキャッシュする)。
@@ -112,7 +115,7 @@ namespace FrostNova.Core.Wpf.Controls.ViewModels
             {
                 return System.IO.File.ReadAllLines(path).Select(x => ColorTextConverter.ConvertBack(x)).ToList();
             }
-            return Array.Empty<Color>();
+            return new List<Color>();
         }
 
         public static void SaveColor(ICollection<Color> colors)
@@ -123,15 +126,8 @@ namespace FrostNova.Core.Wpf.Controls.ViewModels
             {
                 System.IO.Directory.CreateDirectory(folder);
             }
-            if (colors.Count > 11)
-            {
-                System.IO.File.WriteAllLines(path, colors.Select(x => ColorTextConverter.Convert(x)).ToList().Slice(1, 11));
-            }
-            else
-            {
-                System.IO.File.WriteAllLines(path, colors.Select(x => ColorTextConverter.Convert(x)));
-            }
-
+            // The newest color comes first.
+            System.IO.File.WriteAllLines(path, colors.Take(MaxRecentColors).Select(x => ColorTextConverter.Convert(x)));
         }
 
 

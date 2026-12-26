@@ -1,5 +1,6 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
 using FrostNova.Core.Wpf.Controls.Converters;
+using FrostNova.Core.Wpf.Controls.Theming;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -61,6 +62,9 @@ namespace FrostNova.Core.Wpf.Controls
 
             SetHsl();
 
+            // Text that is not a color returns to the selected color when editing ends.
+            if (GetTemplateChild("PART_HexTextBox") is TextBox hexTextBox)
+                hexTextBox.LostFocus += (_, _) => SetText();
         }
 
         /// <summary>
@@ -71,7 +75,7 @@ namespace FrostNova.Core.Wpf.Controls
             get { return (Color?)GetValue(SelectedColorProperty); }
             set { SetValue(SelectedColorProperty, value); }
         }
-        public static DependencyProperty SelectedColorProperty = DependencyProperty.Register(nameof(SelectedColor), typeof(Color?), typeof(ColorSelector), new PropertyMetadata(Color.FromRgb(255, 0, 0), OnSelectedColorChanged));
+        public static DependencyProperty SelectedColorProperty = DependencyProperty.Register(nameof(SelectedColor), typeof(Color?), typeof(ColorSelector), new FrameworkPropertyMetadata(Color.FromRgb(255, 0, 0), FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, OnSelectedColorChanged));
 
         private static void OnSelectedColorChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
@@ -79,16 +83,13 @@ namespace FrostNova.Core.Wpf.Controls
             {
                 if (selector.isInHslChanging == false)
                     selector.SetHsl();
-                //selector.SelectedA = selector.SelectedColor.HasValue ? selector.SelectedColor.Value.A : (byte)0xFF;
-                //selector.SelectedRed = selector.SelectedColor.HasValue ? selector.SelectedColor.Value.R : (byte)0xFF;
-                //selector.SelectedGreen = selector.SelectedColor.HasValue ? selector.SelectedColor.Value.G : (byte)0xFF;
-                //selector.SelectedBlue = selector.SelectedColor.HasValue ? selector.SelectedColor.Value.B : (byte)0xFF;
                 selector.OnColorChanged();
             }
         }
 
 
         private bool isInHslChanging = false;
+        private bool isReadingHsl = false;
 
         /// <summary>
         /// old color
@@ -100,219 +101,67 @@ namespace FrostNova.Core.Wpf.Controls
         }
         public static DependencyProperty OldColorProperty = DependencyProperty.Register(nameof(OldColor), typeof(Color?), typeof(ColorSelector), new(null));
 
-
-
-
-
-
-
-
         public byte SelectedRed
         {
-            get
-            {
-                return SelectedColor.HasValue ? (byte)SelectedColor.Value.R : (byte)0;
-            }
-            set
-            {
-
-                try
-                {
-                    isInHslChanging = true;
-                    if (SelectedColor != null)
-                    {
-                        SelectedColor = Color.FromArgb(SelectedColor.Value.A, value, SelectedColor.Value.G, SelectedColor.Value.B);
-                    }
-                    else
-                    {
-                        SelectedColor = Color.FromArgb(0xFF, value, 0, 0);
-                    }
-
-                    SetHsl();
-                    SetHueGradient();
-                    SetSaturationGradient();
-                    SetLightnessGradient();
-
-                    OnColorChanged();
-                }
-                finally
-                {
-                    isInHslChanging = false;
-                }
-
-            }
+            get => SelectedColor?.R ?? 0;
+            set => SelectedColor = Color.FromArgb(SelectedA, value, SelectedGreen, SelectedBlue);
         }
 
         public byte SelectedGreen
         {
-            get
-            {
-                return SelectedColor.HasValue ? (byte)SelectedColor.Value.G : (byte)0;
-            }
-            set
-            {
-                try
-                {
-                    isInHslChanging = true;
-                    if (SelectedColor != null)
-                    {
-                        SelectedColor = Color.FromArgb(SelectedColor.Value.A, SelectedColor.Value.R, value, SelectedColor.Value.B);
-                    }
-                    else
-                    {
-                        SelectedColor = Color.FromArgb(0xFF, 0, value, 0);
-                    }
-
-                    SetHsl();
-                    SetHueGradient();
-                    SetSaturationGradient();
-                    SetLightnessGradient();
-
-                    OnColorChanged();
-
-                }
-                finally
-                {
-                    isInHslChanging = false;
-                }
-
-            }
+            get => SelectedColor?.G ?? 0;
+            set => SelectedColor = Color.FromArgb(SelectedA, SelectedRed, value, SelectedBlue);
         }
+
         public byte SelectedBlue
         {
-            get
-            {
-                return SelectedColor.HasValue ? (byte)SelectedColor.Value.B : (byte)0;
-            }
-            set
-            {
-                try
-                {
-                    isInHslChanging = true;
-                    if (SelectedColor != null)
-                    {
-                        SelectedColor = Color.FromArgb(SelectedColor.Value.A, SelectedColor.Value.R, SelectedColor.Value.G, value);
-                    }
-                    else
-                    {
-                        SelectedColor = Color.FromArgb(0xFF, 0, 0, value);
-                    }
-                    SetHsl();
-                    SetHueGradient();
-                    SetSaturationGradient();
-                    SetLightnessGradient();
-
-                    OnColorChanged();
-                }
-                finally
-                {
-                    isInHslChanging = false;
-                }
-
-            }
+            get => SelectedColor?.B ?? 0;
+            set => SelectedColor = Color.FromArgb(SelectedA, SelectedRed, SelectedGreen, value);
         }
 
         public byte SelectedA
         {
-            get
-            {
-                return SelectedColor.HasValue ? (byte)SelectedColor.Value.A : (byte)0xFF;
-            }
-            set
-            {
-                try
-                {
-                    isInHslChanging = true;
-                    if (SelectedColor != null)
-                    {
-                        SelectedColor = Color.FromArgb(value, SelectedColor.Value.R, SelectedColor.Value.G, SelectedColor.Value.B);
-                    }
-                    else
-                    {
-                        SelectedColor = Color.FromArgb(value, 0, 0, 0);
-                    }
-                    OnColorChanged();
-                    OnPropertyChanged(nameof(SelectedA));
-                }
-                finally
-                {
-                    isInHslChanging = false;
-                }
-
-            }
+            get => SelectedColor?.A ?? 0xFF;
+            set => SetColorKeepingHsl(Color.FromArgb(value, SelectedRed, SelectedGreen, SelectedBlue));
         }
 
         [ObservableProperty]
         private float _SelectedHue;
 
-        partial void OnSelectedHueChanged(float value)
-        {
-            var a = ColorHslConverter.HslToRgb(value, SelectedSaturation, SelectedLightness);
-            try
-            {
-                isInHslChanging = true;
-                SelectedColor = Color.FromArgb(SelectedColor.HasValue ? SelectedColor.Value.A : (byte)0xFF, a.R, a.G, a.B);
-                _SelectedHue = value;
-                SetLightnessGradient();
-                SetSaturationGradient();
-                OnColorChanged();
-            }
-            finally
-            {
-                isInHslChanging = false;
-            }
-
-        }
+        partial void OnSelectedHueChanged(float value) => ApplyHsl();
 
         [ObservableProperty]
         private float _SelectedSaturation = 1.0F;
 
-        partial void OnSelectedSaturationChanged(float value)
-        {
-            var a = ColorHslConverter.HslToRgb(SelectedHue, value, SelectedLightness);
-            try
-            {
-                isInHslChanging = true;
-
-                SelectedColor = Color.FromArgb(SelectedColor.HasValue ? SelectedColor.Value.A : (byte)0xFF, a.R, a.G, a.B);
-                _SelectedSaturation = value;
-
-                SetHueGradient();
-                SetLightnessGradient();
-
-                //SetBrightnessGradient();
-
-                OnColorChanged();
-            }
-            finally
-            {
-                isInHslChanging = false;
-            }
-        }
-
+        partial void OnSelectedSaturationChanged(float value) => ApplyHsl();
 
         [ObservableProperty]
         private float _SelectedLightness = 0.5F;
 
-        partial void OnSelectedLightnessChanged(float value)
+        partial void OnSelectedLightnessChanged(float value) => ApplyHsl();
+
+        /// <summary>Selects the color of the current hue, saturation and lightness.</summary>
+        private void ApplyHsl()
         {
+            if (isReadingHsl) return;
+            var rgb = ColorHslConverter.HslToRgb(SelectedHue, SelectedSaturation, SelectedLightness);
+            SetColorKeepingHsl(Color.FromArgb(SelectedA, rgb.R, rgb.G, rgb.B));
+            SetGradients();
+        }
+
+        /// <summary>Selects a color without deriving the HSL values from it, which would round them.</summary>
+        private void SetColorKeepingHsl(Color color)
+        {
+            isInHslChanging = true;
             try
             {
-                isInHslChanging = true;
-                var a = ColorHslConverter.HslToRgb(SelectedHue, SelectedSaturation, value);
-                SelectedColor = Color.FromArgb(SelectedColor.HasValue ? SelectedColor.Value.A : (byte)0xFF, a.R, a.G, a.B);
-                //_SelectedSaturation = value;
-                _SelectedLightness = value;
-                SetHueGradient();
-                SetSaturationGradient();
-
+                SelectedColor = color;
                 OnColorChanged();
             }
             finally
             {
                 isInHslChanging = false;
             }
-
         }
 
         public string HexColorText
@@ -329,14 +178,25 @@ namespace FrostNova.Core.Wpf.Controls
                 var v = ColorHslConverter.TextToColor(value);
                 if (v != null)
                 {
-                    SelectedColor = v.Value;
+                    // Keep the typed text as it is. Rewriting it would disturb the caret and further typing.
+                    isHexTextEditing = true;
+                    try
+                    {
+                        SelectedColor = v.Value;
+                    }
+                    finally
+                    {
+                        isHexTextEditing = false;
+                    }
                 }
             }
         }
         private string _HexColorText = "";
+        private bool isHexTextEditing = false;
 
         private void SetText()
         {
+            if (isHexTextEditing) return;
             _HexColorText = ColorHslConverter.ColorToText(SelectedColor);
             OnPropertyChanged(nameof(HexColorText));
         }
@@ -346,6 +206,9 @@ namespace FrostNova.Core.Wpf.Controls
 
             OnPropertyChanged(nameof(SelectedColor));
 
+            OnPropertyChanged(nameof(SelectedA));
+            OnPropertyChanged(nameof(OpaqueColor));
+            OnPropertyChanged(nameof(TransparentColor));
             OnPropertyChanged(nameof(SelectedRed));
             OnPropertyChanged(nameof(SelectedGreen));
             OnPropertyChanged(nameof(SelectedBlue));
@@ -359,6 +222,17 @@ namespace FrostNova.Core.Wpf.Controls
 
 
         #region グラデーション
+
+        /// <summary>Gets the fully saturated color of the selected hue.</summary>
+        public Color HueColor => ColorHslConverter.HslToRgb(SelectedHue, 1.0F, 0.5F);
+
+        /// <summary>Gets the selected color without transparency, the upper end of the alpha gradient.</summary>
+        public Color OpaqueColor => WithAlpha(0xFF);
+
+        /// <summary>Gets the selected color fully transparent, the lower end of the alpha gradient.</summary>
+        public Color TransparentColor => WithAlpha(0x00);
+
+        private Color WithAlpha(byte alpha) => Color.FromArgb(alpha, SelectedRed, SelectedGreen, SelectedBlue);
 
         public Color ColorFF0000Brush
         {
@@ -525,29 +399,40 @@ namespace FrostNova.Core.Wpf.Controls
 
             OnColorChanged();
 
+            ControlTheme.Follow(this);
+        }
+
+
+
+        /// <summary>Derives the HSL values from the selected color.</summary>
+        private void SetHsl()
+        {
+            if (SelectedColor is not { } color) return;
+
+            var (hue, saturation, lightness) = ColorHslConverter.ColorToHsl(color);
+            isReadingHsl = true;
+            try
+            {
+                // Black and white have no saturation, and grays have no hue. Keep the previous ones, so that
+                // the panel does not jump to red.
+                if (saturation > 0) SelectedHue = hue;
+                if (lightness > 0 && lightness < 1) SelectedSaturation = saturation;
+                SelectedLightness = lightness;
+            }
+            finally
+            {
+                isReadingHsl = false;
+            }
+            SetGradients();
+        }
+
+        private void SetGradients()
+        {
+            OnPropertyChanged(nameof(HueColor));
             SetHueGradient();
             SetSaturationGradient();
             SetLightnessGradient();
         }
-
-
-
-        private void SetHsl()
-        {
-            if (SelectedColor != null)
-            {
-
-                var ii = ColorHslConverter.ColorToHsl(SelectedColor.Value);
-
-                SelectedHue = ii.hue;
-                SelectedSaturation = ii.saturation;
-                SelectedLightness = ii.lightness;
-                OnPropertyChanged(nameof(SelectedHue));
-                OnPropertyChanged(nameof(SelectedSaturation));
-                OnPropertyChanged(nameof(SelectedLightness));
-            }
-        }
-
 
         private void SetHueGradient()
         {

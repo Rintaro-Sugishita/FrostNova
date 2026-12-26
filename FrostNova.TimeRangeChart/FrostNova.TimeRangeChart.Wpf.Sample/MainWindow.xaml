@@ -270,7 +270,8 @@
                                       EndTime="{Binding OneDayGridVm.ChartEnd}"
                                       ScaleIncrement="{StaticResource minSpan2}"
                                       ItemsSource="{Binding OneDayGridVm.ModelList}"
-                                      HeaderFormat="HH:mm"                                          
+                                      HeaderFormat="HH:mm"
+                                      HeaderLabelPlacement="Line"
                                       TasksSourcePath="Tasks"
                                       >
                     <chart:GridTimeRangeChart.RowHeaderTemplate>

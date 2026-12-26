@@ -7,9 +7,13 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <GenerateDocumentationFile>True</GenerateDocumentationFile>
-      <Version>1.6.2</Version>
+      <Version>1.7.0</Version>
       <UseSharedCompilation>false</UseSharedCompilation>
   </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FrostNova.Core.WpfTest" />
+  </ItemGroup>
 
   <ItemGroup>
     <Compile Remove="Messages\MessageBoxWindowArgs.cs" />

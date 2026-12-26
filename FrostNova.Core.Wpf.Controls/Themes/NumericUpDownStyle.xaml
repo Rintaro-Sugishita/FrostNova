@@ -2,70 +2,88 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
                     xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls"
                     xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
-                    xmlns:behaviors="clr-namespace:FrostNova.Core.Wpf.Behaviors;assembly=FrostNova.Core.Wpf"
-                    >
-
+                    xmlns:converters="clr-namespace:FrostNova.Core.Wpf.Controls.Converters"
+                    xmlns:behaviors="clr-namespace:FrostNova.Core.Wpf.Behaviors;assembly=FrostNova.Core.Wpf">
     <ResourceDictionary.MergedDictionaries>
-        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/TextBoxStyleDictionary.xaml" />
-        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/Customs/ButtonStyleDictionary.xaml" />
-
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
     </ResourceDictionary.MergedDictionaries>
 
     <Style x:Key="defaultNumericUpdownStyle" TargetType="{x:Type local:NumericUpDown}">
+        <Setter Property="IsTabStop" Value="False"/>
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.InputBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type local:NumericUpDown}">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-
-                        <TextBox x:Name="PART_numTextBox" 
-                                 Text="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:NumericUpDown}},Path=Value,Mode=TwoWay}"
-                                 att:TextBoxInput.IntegerDigits="{TemplateBinding IntDigits}"
-                                 att:TextBoxInput.DecimalDigits="{TemplateBinding DecDigits}"
-                                 att:TextBoxInput.UseSeparator="True"
-                        behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
-                                 >
-                            <TextBox.Style>
-                                <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource FrostNovaTextBoxStyle}" >
-                                    <Setter Property="att:TextBoxInput.FormatType" Value="Decimal" />
-                                    <Setter Property="VerticalContentAlignment" Value="Center" />
-                                    <Setter Property="TextAlignment" Value="Right" />
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:NumericUpDown}},Path=DecDigits}" Value="0">
-                                            <Setter Property="att:TextBoxInput.FormatType" Value="Integer" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBox.Style>
-                            
-                        </TextBox>
-
-                        <Grid Grid.Column="1" Margin="0">
-                            <Grid.RowDefinitions>
-                                <RowDefinition />
-                                <RowDefinition />
-                            </Grid.RowDefinitions>
-
-                            <Button x:Name="PART_upButton" Padding="0" Focusable="False" MinWidth="16" Margin="0">
-                                <Viewbox Stretch="Uniform" Margin="-2">
-                                    <TextBlock Text="&#xe971;" FontFamily="Segoe Fluent Icons" />
-                                </Viewbox>
-                            </Button>
-                            <Button Name="PART_downButton" Grid.Row="1" Focusable="False" MinWidth="16" Margin="0">
-                                <Viewbox Stretch="Uniform" Margin="-2">
-                                    <TextBlock Text="&#xe972;" FontFamily="Segoe Fluent Icons" />
-                                </Viewbox>
-                            </Button>
-
+                    <Border x:Name="border" Style="{StaticResource commonInputBorderStyle}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <Grid>
+                            <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない -->
+                            <Border Height="24"/>
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition/>
+                                    <ColumnDefinition Width="Auto"/>
+                                </Grid.ColumnDefinitions>
+                                <TextBox x:Name="PART_numTextBox"
+                                         Text="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:NumericUpDown}},Path=Value,Mode=TwoWay,Converter={x:Static converters:NumberTextConverter.Instance}}"
+                                         IsReadOnly="{TemplateBinding IsReadOnly}"
+                                         Foreground="{TemplateBinding Foreground}"
+                                         att:TextBoxInput.IntegerDigits="{TemplateBinding IntDigits}"
+                                         att:TextBoxInput.DecimalDigits="{TemplateBinding DecDigits}"
+                                         att:TextBoxInput.UseSeparator="True"
+                                         behaviors:TextBoxBehaviors.EnableTextInputLimit="True">
+                                    <TextBox.Style>
+                                        <Style TargetType="{x:Type TextBox}" BasedOn="{StaticResource commonInnerTextBoxStyle}">
+                                            <Setter Property="att:TextBoxInput.FormatType" Value="Decimal"/>
+                                            <Setter Property="TextAlignment" Value="Right"/>
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding RelativeSource={RelativeSource AncestorType={x:Type local:NumericUpDown}},Path=DecDigits}" Value="0">
+                                                    <Setter Property="att:TextBoxInput.FormatType" Value="Integer"/>
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBox.Style>
+                                </TextBox>
+                                <Grid x:Name="spinButtons" Grid.Column="1" Margin="1">
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition/>
+                                        <RowDefinition/>
+                                    </Grid.RowDefinitions>
+                                    <RepeatButton x:Name="PART_upButton" AutomationProperties.Name="{x:Static local:ControlText.Increase}"
+                                                  Style="{StaticResource commonSpinButtonStyle}">
+                                        <Path Style="{StaticResource commonChevronUpStyle}"/>
+                                    </RepeatButton>
+                                    <RepeatButton x:Name="PART_downButton" Grid.Row="1" AutomationProperties.Name="{x:Static local:ControlText.Decrease}"
+                                                  Style="{StaticResource commonSpinButtonStyle}">
+                                        <Path Style="{StaticResource commonChevronDownStyle}"/>
+                                    </RepeatButton>
+                                </Grid>
+                            </Grid>
                         </Grid>
-                        
-                    </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlHoverBorder}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="border" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                        <Trigger Property="IsReadOnly" Value="True">
+                            <Setter TargetName="spinButtons" Property="IsEnabled" Value="False"/>
+                            <Setter TargetName="spinButtons" Property="Opacity" Value="0.4"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
     </Style>
-    
+
 </ResourceDictionary>

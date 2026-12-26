@@ -1,0 +1,68 @@
+<UserControl
+    x:Class="FrostNova.Core.Wpf.Controls.Sample.StandardControlsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:ctrls="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls">
+    <UserControl.Resources>
+        <Style x:Key="title" TargetType="TextBlock">
+            <Setter Property="FontWeight" Value="Bold" />
+            <Setter Property="Margin" Value="0,14,0,6" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto">
+        <StackPanel Width="460" Margin="12,0,12,12" HorizontalAlignment="Left">
+            <TextBlock Style="{StaticResource title}" Text="CheckBox / RadioButton" />
+            <WrapPanel>
+                <CheckBox Margin="0,0,16,0" Content="オン" IsChecked="True" />
+                <CheckBox Margin="0,0,16,0" Content="中間" IsChecked="{x:Null}" IsThreeState="True" />
+                <CheckBox Margin="0,0,16,0" Content="無効" IsEnabled="False" />
+                <RadioButton Margin="0,0,16,0" Content="A" IsChecked="True" />
+                <RadioButton Content="B" />
+            </WrapPanel>
+
+            <TextBlock Style="{StaticResource title}" Text="ComboBox / DatePicker" />
+            <ComboBox SelectedIndex="0">
+                <ComboBoxItem>1つ目</ComboBoxItem>
+                <ComboBoxItem>2つ目</ComboBoxItem>
+            </ComboBox>
+            <DatePicker Margin="0,6,0,0" />
+
+            <TextBlock Style="{StaticResource title}" Text="Slider / ProgressBar" />
+            <Slider Maximum="100" Value="40" />
+            <ProgressBar Height="6" Margin="0,8,0,0" Value="60" />
+
+            <TextBlock Style="{StaticResource title}" Text="ListBox" />
+            <ListBox Height="90" SelectionMode="Extended">
+                <ListBoxItem>1行目</ListBoxItem>
+                <ListBoxItem IsSelected="True">2行目</ListBoxItem>
+                <ListBoxItem>3行目</ListBoxItem>
+                <ListBoxItem>4行目</ListBoxItem>
+            </ListBox>
+
+            <TextBlock Style="{StaticResource title}" Text="Expander / GroupBox" />
+            <Expander Header="詳細" IsExpanded="True">
+                <TextBlock Margin="8" Text="開いた中身" />
+            </Expander>
+            <GroupBox Margin="0,8,0,0" Header="グループ">
+                <TextBlock Margin="4" Text="中身" ToolTip="説明の吹き出し" />
+            </GroupBox>
+
+            <TextBlock Style="{StaticResource title}" Text="Menu / ContextMenu（枠の中を右クリック）" />
+            <Menu>
+                <MenuItem Header="ファイル(_F)">
+                    <MenuItem Header="開く(_O)" InputGestureText="Ctrl+O" />
+                    <Separator />
+                    <MenuItem Header="自動保存" IsCheckable="True" IsChecked="True" />
+                </MenuItem>
+            </Menu>
+            <Border Height="40" Margin="0,6,0,0" Background="Transparent" BorderBrush="{DynamicResource FrostNova.Brush.Border}" BorderThickness="1">
+                <Border.ContextMenu>
+                    <ContextMenu>
+                        <MenuItem Header="コピー" InputGestureText="Ctrl+C" />
+                        <MenuItem Header="貼り付け" IsEnabled="False" />
+                    </ContextMenu>
+                </Border.ContextMenu>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

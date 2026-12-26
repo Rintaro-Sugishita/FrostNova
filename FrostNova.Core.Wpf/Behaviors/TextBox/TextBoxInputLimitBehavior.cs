@@ -1,21 +1,12 @@
-using FrostNova.Core.Wpf.AttachedProperties;
-using Microsoft.Xaml.Behaviors;
-using System;
-using System.Collections.Generic;
-using System.ComponentModel;
 using System.Globalization;
-using System.Linq;
-using System.Runtime.InteropServices;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Media;
 using System.Windows.Threading;
-using static System.Net.Mime.MediaTypeNames;
+using FrostNova.Core.Wpf.AttachedProperties;
+using FrostNova.Core.Wpf.InputValidation;
+using Microsoft.Xaml.Behaviors;
 
 namespace FrostNova.Core.Wpf.Behaviors
 {
@@ -31,35 +22,30 @@ namespace FrostNova.Core.Wpf.Behaviors
     /// input format and constraints (e.g., maximum digits, decimal places, or date/time format). </para> <para> For
     /// date/time input, users can quickly enter the current date or time using keyboard shortcuts: <see
     /// langword="Ctrl"/>+<c>;</c> inserts today's date, and <see langword="Ctrl"/>+<see langword="Shift"/>+<c>;</c>
-    /// inserts the current date and time. </para> <para> The behavior automatically reverts invalid input and ensures
-    /// that the <see cref="TextBox"/> content remains valid according to the specified format. It also normalizes
-    /// full-width alphanumeric characters to half-width. </para> <para> This behavior is not thread-safe and should be
+    /// inserts the current date and time. </para> <para> Text that can never become valid is rejected while typing. Text
+    /// that is still incomplete when the control loses focus or Enter is pressed is reverted to the last committed
+    /// text, and a number outside <c>TextBoxInput.Minimum</c> and <c>TextBoxInput.Maximum</c> becomes the nearest limit.
+    /// Full-width alphanumeric characters are normalized to half-width. </para> <para> This behavior is not thread-safe and should be
     /// used only on the UI thread. </para></remarks>
     public class TextBoxInputLimitBehavior : Behavior<TextBox>
     {
-
         #region fields
 
-        private int _previousCaretIndex;
         private bool _isInternalUpdate;
-        private string _lastValidText = string.Empty;
         private bool _isImeComposing;
-        private bool IsImeComposing(InputFormatType type)
-        {
-            if ( InputFormatType.None == type)
-            {
-                return _isImeComposing;
+        private bool _isImeDisabledByBehavior;
 
-            }
-            else
-            {
-                return false;
-            }
-        }
-            #endregion
+        // The last text accepted while editing. Rejected edits return to this text.
+        private string _lastAcceptedText = string.Empty;
+
+        // The last text that was a finished value. Incomplete input returns to this text on commit.
+        private string _committedText = string.Empty;
+
+        #endregion
 
         #region initialize and finalize
 
+        /// <inheritdoc />
         protected override void OnAttached()
         {
             base.OnAttached();
@@ -67,42 +53,32 @@ namespace FrostNova.Core.Wpf.Behaviors
             AssociatedObject.PreviewKeyDown += OnPreviewKeyDown;
             AssociatedObject.PreviewTextInput += OnPreviewTextInput;
             AssociatedObject.TextChanged += OnTextChanged;
-            DataObject.AddPastingHandler(AssociatedObject, OnPaste);
+            AssociatedObject.GotKeyboardFocus += OnGotKeyboardFocus;
             AssociatedObject.LostFocus += OnLostFocus;
-            TextCompositionManager.AddPreviewTextInputStartHandler(
-        AssociatedObject, OnTextInputStart);
+            DataObject.AddPastingHandler(AssociatedObject, OnPaste);
+            TextCompositionManager.AddPreviewTextInputStartHandler(AssociatedObject, OnTextInputStart);
+            TextCompositionManager.AddPreviewTextInputUpdateHandler(AssociatedObject, OnTextInputUpdate);
+            TextCompositionManager.AddPreviewTextInputHandler(AssociatedObject, OnTextInputCompleted);
 
-            TextCompositionManager.AddPreviewTextInputUpdateHandler(
-                AssociatedObject, OnTextInputUpdate);
-
-            TextCompositionManager.AddPreviewTextInputHandler(
-                AssociatedObject, OnTextInputCompleted);
-
-    //        DependencyPropertyDescriptor
-    //.FromProperty(TextBox.TextProperty, typeof(TextBox))
-    //.AddValueChanged(AssociatedObject, OnTextPropertyChanged);
-
-            _lastValidText = AssociatedObject.Text;
+            _lastAcceptedText = AssociatedObject.Text;
+            _committedText = AssociatedObject.Text;
         }
 
-
+        /// <inheritdoc />
         protected override void OnDetaching()
         {
-            base.OnDetaching();
             AssociatedObject.PreviewKeyDown -= OnPreviewKeyDown;
             AssociatedObject.PreviewTextInput -= OnPreviewTextInput;
             AssociatedObject.TextChanged -= OnTextChanged;
-            DataObject.RemovePastingHandler(AssociatedObject, OnPaste);
+            AssociatedObject.GotKeyboardFocus -= OnGotKeyboardFocus;
             AssociatedObject.LostFocus -= OnLostFocus;
+            DataObject.RemovePastingHandler(AssociatedObject, OnPaste);
+            TextCompositionManager.RemovePreviewTextInputStartHandler(AssociatedObject, OnTextInputStart);
+            TextCompositionManager.RemovePreviewTextInputUpdateHandler(AssociatedObject, OnTextInputUpdate);
+            TextCompositionManager.RemovePreviewTextInputHandler(AssociatedObject, OnTextInputCompleted);
+            RestoreIme(AssociatedObject);
 
-            TextCompositionManager.RemovePreviewTextInputStartHandler(
-        AssociatedObject, OnTextInputStart);
-
-            TextCompositionManager.RemovePreviewTextInputUpdateHandler(
-                AssociatedObject, OnTextInputUpdate);
-
-            TextCompositionManager.RemovePreviewTextInputHandler(
-                AssociatedObject, OnTextInputCompleted);
+            base.OnDetaching();
         }
 
         #endregion
@@ -111,829 +87,349 @@ namespace FrostNova.Core.Wpf.Behaviors
 
         private void OnPreviewKeyDown(object sender, KeyEventArgs e)
         {
-            //if (e.ImeProcessedKey != Key.None) { return; }
-            if (e.Key == Key.ImeProcessed) { return; }
-            KeyDownForNow(AssociatedObject, e);
-            UpdateSource(AssociatedObject, e);
-        }
+            if (e.Key == Key.ImeProcessed)
+                return;
 
+            // A key that the IME does not process means that no composition is active, even if it was cancelled.
+            _isImeComposing = false;
+
+            KeyDownForNow(AssociatedObject, e);
+
+            // Enter is not marked as handled so that line breaks and default buttons keep working.
+            if (e.Key == Key.Enter && !AssociatedObject.AcceptsReturn)
+                Commit(AssociatedObject, true);
+        }
 
         private void OnPreviewTextInput(object sender, TextCompositionEventArgs e)
         {
             var tb = AssociatedObject;
-
             var type = TextBoxInput.GetFormatType(tb);
-            if (IsImeComposing(type))
+
+            // Enter and Escape also arrive here as control characters.
+            if (type == InputFormatType.None || string.IsNullOrEmpty(e.Text) || char.IsControl(e.Text[0]))
                 return;
-            //if (IsImeComposing(tb)) return;
 
-
-            var input = NormalizeInput(e.Text);
-            var next = GetNextText(tb, input);
-
-            //if (!IsAllowedText(e.Text, tb))
-            //    e.Handled = true;
-
-            if (type != InputFormatType.None)
-            {
-                if (!IsValid(next, tb, type))
-                    e.Handled = true;
-            }
+            if (Validate(tb, type, GetNextText(tb, Normalize(e.Text))) == TextInputState.Invalid)
+                e.Handled = true;
         }
-
 
         private void OnTextChanged(object sender, TextChangedEventArgs e)
         {
             if (_isInternalUpdate)
                 return;
+
             var tb = AssociatedObject;
             var type = TextBoxInput.GetFormatType(tb);
-            if (IsImeComposing(type))
-                return;
-
-            var normalized = NormalizeInput(tb.Text);
 
             if (type == InputFormatType.None)
             {
-                string original = tb.Text;
-                string filtered = FilterAllowedText(original, tb);
-
-                if (original == filtered)
-                {
-                    _lastValidText = original;
-                    return;
-                }
-
-                int oldCaret = tb.CaretIndex;
-                int removedBeforeCaret = CountRemovedBeforeCaret(original, filtered, oldCaret);
-
-                _isInternalUpdate = true;
-                tb.Text = filtered;
-
-                tb.Dispatcher.BeginInvoke(
-                    DispatcherPriority.Input,
-                    new Action(() =>
-                    {
-                        tb.CaretIndex = Math.Max(0, oldCaret - removedBeforeCaret);
-                    }));
-
-                _isInternalUpdate = false;
-
-                _lastValidText = filtered;
-
+                if (!_isImeComposing)
+                    ApplyCharacterFilter(tb);
+                return;
             }
-            else
+
+            var normalized = Normalize(tb.Text);
+            var state = Validate(tb, type, normalized);
+            bool isExternal = IsExternalChange(tb);
+
+            // Deleting is always possible, otherwise a field in the middle could not be cleared and retyped.
+            bool isDeletion = e.Changes.Count > 0 && e.Changes.All(c => c.AddedLength == 0);
+
+            if (state == TextInputState.Invalid && !isExternal && !isDeletion)
             {
-                if (IsValid(normalized, tb, type))
-                {
-                    _previousCaretIndex = tb.CaretIndex;
-
-                    if (tb.Text != normalized)
-                    {
-                        _isInternalUpdate = true;
-                        tb.Text = normalized;
-                        _lastValidText = normalized;
-                        //tb.CaretIndex = _previousCaretIndex;
-                        tb.CaretIndex = Math.Min(_previousCaretIndex, tb.Text.Length);
-                        _isInternalUpdate = false;
-                    }
-                    _lastValidText = normalized;
-                }
-                else
-                {
-                    // NG → 差し戻し
-                    _isInternalUpdate = true;
-
-                    //tb.Dispatcher.BeginInvoke(
-                    //    DispatcherPriority.Background,
-                    //    new Action(() =>
-                    //    {
-                    //        if (tb.CanUndo)
-                    //            tb.Undo();
-
-                    //        _isInternalUpdate = false;
-                    //    }));
-                    var caret = _previousCaretIndex;
-
-                    tb.Text = _lastValidText;
-                    tb.CaretIndex = Math.Min(caret, tb.Text.Length);
-
-
-                    //_isInternalUpdate = false;
-                    return;
-                }
-
-            }
-        }
-        private int CountRemovedBeforeCaret(string original, string filtered, int caret)
-        {
-            int removed = 0;
-            int fi = 0;
-
-            for (int oi = 0; oi < original.Length && oi < caret; oi++)
-            {
-                if (fi < filtered.Length && original[oi] == filtered[fi])
-                {
-                    fi++;
-                }
-                else
-                {
-                    removed++;
-                }
+                int caret = tb.CaretIndex - (tb.Text.Length - _lastAcceptedText.Length);
+                ReplaceText(tb, _lastAcceptedText, caret);
+                return;
             }
 
-            return removed;
+            // The text of an external change is left alone because it reflects the bound value.
+            if (!isExternal && tb.Text != normalized)
+                ReplaceText(tb, normalized, tb.CaretIndex);
+
+            _lastAcceptedText = tb.Text;
+            if (isExternal || (!tb.IsKeyboardFocusWithin && state == TextInputState.Complete))
+                _committedText = tb.Text;
         }
 
         private void OnPaste(object sender, DataObjectPastingEventArgs e)
         {
-            if (!e.SourceDataObject.GetDataPresent(DataFormats.Text))
+            if (!e.SourceDataObject.GetDataPresent(DataFormats.UnicodeText, true))
             {
                 e.CancelCommand();
                 return;
             }
 
             var tb = AssociatedObject;
-            var pasteText = e.SourceDataObject.GetData(DataFormats.Text) as string ?? "";
-
+            var original = e.SourceDataObject.GetData(DataFormats.UnicodeText, true) as string ?? string.Empty;
             var type = TextBoxInput.GetFormatType(tb);
+            string text;
 
             if (type == InputFormatType.None)
             {
-                string filtered = FilterAllowedText(pasteText, tb);
-
-                if (filtered == pasteText)
-                    return;
-
-                // 貼り付け内容を差し替える
-                e.DataObject = new DataObject(DataFormats.UnicodeText, filtered);
-
+                text = CreateCharacterRule(tb).Filter(original);
             }
             else
             {
-                pasteText = NormalizeInput(pasteText);
-
-                var next = GetNextText(tb, pasteText);
-
-                if (!IsValid(next, tb, type))
+                // Cells copied from a spreadsheet end with a line break.
+                text = Normalize(original).Trim();
+                if (Validate(tb, type, GetNextText(tb, text)) == TextInputState.Invalid)
+                {
                     e.CancelCommand();
+                    return;
+                }
             }
 
-
+            if (text != original)
+                e.DataObject = new DataObject(DataFormats.UnicodeText, text);
         }
 
+        private void OnGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        {
+            // Numbers and dates consist of ASCII characters only. Rewriting text during a composition breaks the IME.
+            if (TextBoxInput.GetFormatType(AssociatedObject) == InputFormatType.None)
+            {
+                RestoreIme(AssociatedObject);
+            }
+            else if (InputMethod.GetIsInputMethodEnabled(AssociatedObject))
+            {
+                InputMethod.SetIsInputMethodEnabled(AssociatedObject, false);
+                _isImeDisabledByBehavior = true;
+            }
+        }
 
         private void OnLostFocus(object sender, RoutedEventArgs e)
         {
-            var tb = AssociatedObject;
-
-            if (string.IsNullOrWhiteSpace(tb.Text))
-                return;
-
-            ApplyFormat(tb);
+            _isImeComposing = false;
+            Commit(AssociatedObject, false);
         }
 
         #endregion
 
-        #region format
+        #region commit
 
-        private void ApplyFormat(TextBox tb)
+        /// <summary>
+        /// Formats a finished value, or reverts input that never became one.
+        /// </summary>
+        private void Commit(TextBox tb, bool updateSource)
         {
-            var type = TextBoxInput.GetFormatType(tb);
-            switch (type)
+            // A bound value that was not edited stays as it is. Merely passing through the field must not change it.
+            // The binding may already have received the number outside the limits.
+            if (tb.Text != _committedText && ClampNumber(tb))
+                updateSource |= !IsExplicitBinding(tb);
+
+            if (TextBoxInput.GetFormatType(tb) == InputFormatType.None)
+            {
+                ApplyCharacterFilter(tb);
+            }
+            else if (!string.IsNullOrWhiteSpace(tb.Text) && !ApplyFormat(tb) && tb.Text != _committedText)
+            {
+                ReplaceText(tb, _committedText, _committedText.Length);
+
+                // The binding may already have received the incomplete text.
+                updateSource |= !IsExplicitBinding(tb);
+            }
+
+            if (updateSource)
+            {
+                BindingOperations.GetBindingExpressionBase(tb, TextBox.TextProperty)?.UpdateSource();
+
+                // Updating the source can write the unformatted value back to the text box.
+                ApplyFormat(tb);
+            }
+
+            _lastAcceptedText = tb.Text;
+            _committedText = tb.Text;
+        }
+
+        /// <summary>Moves a number outside the limits to the nearest one. Returns true when the text changed.</summary>
+        private bool ClampNumber(TextBox tb)
+        {
+            if (TextBoxInput.GetFormatType(tb) is not (InputFormatType.Integer or InputFormatType.Decimal)
+                || !CreateNumberRule(tb).TryClamp(Normalize(tb.Text), out var clamped))
+                return false;
+
+            ReplaceText(tb, clamped, clamped.Length);
+            return true;
+        }
+
+        /// <summary>Formats the text. Returns false when it is not a finished value.</summary>
+        private bool ApplyFormat(TextBox tb)
+        {
+            string formatted;
+            bool success;
+
+            switch (TextBoxInput.GetFormatType(tb))
             {
                 case InputFormatType.Integer:
                 case InputFormatType.Decimal:
-                    FormatNumber(tb);
+                    success = CreateNumberRule(tb).TryFormat(Normalize(tb.Text), out formatted);
                     break;
 
                 case InputFormatType.DateTime:
-                    FormatDateTime(tb);
+                    success = DateTimeInputRule.TryFormat(Normalize(tb.Text), TextBoxInput.GetDateTimeFormat(tb), out formatted);
                     break;
-            }
-            _lastValidText = tb.Text;
 
-        }
-
-        #region format for number
-
-        private void FormatNumber(TextBox tb)
-        {
-            var intDigits = TextBoxInput.GetIntegerDigits(tb);
-            var decDigits = TextBoxInput.GetDecimalDigits(tb);
-            var sep = TextBoxInput.GetUseSeparator(tb);
-
-            if (!decimal.TryParse(tb.Text, out var value))
-                return;
-
-            string format =
-                decDigits > 0
-                    ? (sep ? $"N{decDigits}" : $"F{decDigits}")
-                    : (sep ? "N0" : "F0");
-
-            tb.Text = value.ToString(format);
-        }
-
-        #endregion
-
-        #region format for datetime
-
-        private void FormatDateTime(TextBox tb)
-        {
-            var format = TextBoxInput.GetDateTimeFormat(tb);
-            if (format == DateTimeFormatType.None)
-                return;
-
-            var displayFormat = GetDisplayFormat(format);
-            var parseFormats = BuildParseFormats(format);
-            if (!DateTime.TryParseExact(
-                       tb.Text,
-                       parseFormats,
-                       CultureInfo.CurrentCulture,
-                       DateTimeStyles.None,
-                       out var dt))
-            {
-                // ここで戻す or エラー表示
-                tb.Text = _lastValidText;
-                return;
+                default:
+                    return true;
             }
 
-            tb.Text = dt.ToString(displayFormat);
-        }
-        public static string GetDisplayFormat(DateTimeFormatType type)
-        {
-            return type switch
-            {
-                DateTimeFormatType.yyyyMMddHHmmss => "yyyy/MM/dd HH:mm:ss",
-                DateTimeFormatType.yyyyMMddHHmm => "yyyy/MM/dd HH:mm",
-                DateTimeFormatType.yyyyMMdd => "yyyy/MM/dd",
-                DateTimeFormatType.yyyyMM => "yyyy/MM",
-                DateTimeFormatType.MMdd => "MM/dd",
-                DateTimeFormatType.d => "d",
-                DateTimeFormatType.HHmmss => "HH:mm:ss",
-                DateTimeFormatType.HHmm => "HH:mm",
-                DateTimeFormatType.mmss => "mm:ss",
-                _ => string.Empty
-            };
+            if (success && tb.Text != formatted)
+                ReplaceText(tb, formatted, tb.CaretIndex);
+
+            return success;
         }
 
-        public static string[] BuildParseFormats(DateTimeFormatType type)
-        {
-            var list = new List<string>();
+        /// <summary>Gets the format used to display a value.</summary>
+        public static string GetDisplayFormat(DateTimeFormatType type) => DateTimeInputRule.GetDisplayFormat(type);
 
-            void Add(params string[] formats) => list.AddRange(formats);
-
-            switch (type)
-            {
-                case DateTimeFormatType.yyyyMMddHHmmss:
-                    Add(
-                        "yyyy/M/d H:m:s",
-                        "yyyy/MM/dd HH:mm:ss",
-                        "yyyy/M/d H:m",
-                        "yyyy/MM/dd HH:mm",
-                        "yyyy/M/d",
-                        "yyyy/MM/dd"
-                    );
-                    break;
-
-                case DateTimeFormatType.yyyyMMddHHmm:
-                    Add(
-                        "yyyy/M/d H:m",
-                        "yyyy/MM/dd HH:mm",
-                        "yyyy/M/d",
-                        "yyyy/MM/dd"
-                    );
-                    break;
-
-                case DateTimeFormatType.yyyyMMdd:
-                    Add(
-                        "yyyy/M/d",
-                        "yyyy/MM/dd",
-                        "yyyy/M/d H:m:s",
-                        "yyyy/MM/dd HH:mm:ss",
-                        "yyyy/M/d H:m",
-                        "yyyy/MM/dd HH:mm"
-                    );
-                    break;
-
-                case DateTimeFormatType.yyyyMM:
-                    Add(
-                        "yyyy/M",
-                        "yyyy/MM",
-                        "yyyy/M/d H:m:s",
-                        "yyyy/MM/dd HH:mm:ss",
-                        "yyyy/M/d H:m",
-                        "yyyy/MM/dd HH:mm"
-                    );
-                    break;
-
-                case DateTimeFormatType.MMdd:
-                    Add(
-                        "M/d",
-                        "MM/dd",
-                        "yyyy/M/d H:m:s",
-                        "yyyy/MM/dd HH:mm:ss",
-                        "yyyy/M/d H:m",
-                        "yyyy/MM/dd HH:mm"
-                    );
-                    break;
-
-                case DateTimeFormatType.d:
-                    Add(
-                        "d"
-                    );
-                    break;
-
-                case DateTimeFormatType.HHmmss:
-                    Add(
-                        "H:m:s",
-                        "HH:mm:ss",
-                        "H:m",
-                        "HH:mm"
-                    );
-                    break;
-
-                case DateTimeFormatType.HHmm:
-                    Add(
-                        "H:m",
-                        "HH:mm"
-                    );
-                    break;
-
-                case DateTimeFormatType.mmss:
-                    Add(
-                        "m:s",
-                        "mm:ss"
-                    );
-                    break;
-            }
-
-            return list.Distinct().ToArray();
-        }
-
-        #endregion
+        /// <summary>Gets the formats accepted when a value is committed.</summary>
+        public static string[] BuildParseFormats(DateTimeFormatType type) => DateTimeInputRule.GetParseFormats(type);
 
         #endregion
 
         #region validation
 
-        private bool IsValid(string text, TextBox tb, InputFormatType type)
+        private static TextInputState Validate(TextBox tb, InputFormatType type, string text) => type switch
         {
-            return type switch
-            {
-                //case InputFormatType.Integer:
-                //    return Regex.IsMatch(text, @"^-?\d*$");
-                //case InputFormatType.Decimal:
-                //    return Regex.IsMatch(text, @"^-?\d*(\.\d*)?$");
-                InputFormatType.Integer => IsValidInteger(text, tb),
-                InputFormatType.Decimal => IsValidDecimal(text, tb),
-                InputFormatType.DateTime => IsValidDateTime(text, tb),
-                _ => true,
-            };
-        }
-        //private static bool IsImeComposing(TextBox tb)
-        //{
-        //    var imeState = InputMethod.GetPreferredImeState(tb);
-        //    return InputMethod.GetIsInputMethodEnabled(tb)
-        //        && imeState == InputMethodState.On;
-        //}
+            InputFormatType.Integer or InputFormatType.Decimal => CreateNumberRule(tb).Validate(text),
+            InputFormatType.DateTime => DateTimeInputRule.Validate(text, TextBoxInput.GetDateTimeFormat(tb)),
+            _ => TextInputState.Complete
+        };
 
-        #region validation for number
-
-        private bool IsValidInteger(string text, TextBox tb)
+        private static NumberInputRule CreateNumberRule(TextBox tb)
         {
-            if (string.IsNullOrEmpty(text))
-                return true;
-
-            // 符号のみは途中入力として許可
-            if (text == "-")
-                return true;
-
-            if (!Regex.IsMatch(text, @"^-?\d+$"))
-                return false;
-
-            var digits = text.TrimStart('-').Length;
-            var maxDigits = TextBoxInput.GetIntegerDigits(tb);
-
-            return digits <= maxDigits;
-        }
-        private bool IsValidDecimal(string text, TextBox tb)
-        {
-            if (string.IsNullOrEmpty(text))
-                return true;
-
-            // 途中入力を許可
-            if (text == "-" || text == "." || text == "-.")
-                return true;
-
-            if (!Regex.IsMatch(text, @"^-?\d*(\.\d*)?$"))
-                return false;
-
-            var maxInt = TextBoxInput.GetIntegerDigits(tb);
-            var maxDec = TextBoxInput.GetDecimalDigits(tb);
-
-            var unsigned = text.TrimStart('-');
-            var parts = unsigned.Split('.');
-
-            var intPart = parts[0];
-            var decPart = parts.Length > 1 ? parts[1] : "";
-
-            // 整数部桁数
-            if (intPart.Length > maxInt)
-                return false;
-
-            // 小数部桁数
-            if (decPart.Length > maxDec)
-                return false;
-
-            return true;
+            bool isInteger = TextBoxInput.GetFormatType(tb) == InputFormatType.Integer;
+            return new NumberInputRule(
+                TextBoxInput.GetIntegerDigits(tb),
+                isInteger ? 0 : TextBoxInput.GetDecimalDigits(tb),
+                TextBoxInput.GetUseSeparator(tb),
+                GetTextCulture(tb),
+                TextBoxInput.GetMinimum(tb),
+                TextBoxInput.GetMaximum(tb));
         }
 
-        #endregion
+        private static CharacterInputRule CreateCharacterRule(TextBox tb)
+            => new(TextBoxInput.GetAllowedCharTypes(tb),
+                TextBoxInput.GetAllowedChars(tb),
+                TextBoxInput.GetDeniedChars(tb),
+                tb.AcceptsReturn,
+                tb.AcceptsTab);
 
-        #region validation for datetime
-
-        private bool IsValidDateTime(string text, TextBox tb)
+        /// <summary>
+        /// Gets the culture that converts the text to a value. A binding uses its own culture or the language of the
+        /// element, not the current culture, so formatting must follow it.
+        /// </summary>
+        private static CultureInfo GetTextCulture(TextBox tb)
         {
-            if (string.IsNullOrEmpty(text))
-                return true;
+            if (BindingOperations.GetBindingExpression(tb, TextBox.TextProperty) is not { } expression)
+                return CultureInfo.CurrentCulture;
 
-            var format = TextBoxInput.GetDateTimeFormat(tb);
-            var displayFormat = GetDisplayFormat(format);
-
-            // 使用可能文字のみ
-            if (!Regex.IsMatch(text, @"^[0-9/\:\s]*$"))
-                return false;
-
-            // フォーマットに基づく構造チェック
-            if (!IsValidDateTimeStructure(text, displayFormat))
-                return false;
-
-            // 値チェック（途中入力許可）
-            return IsValidDateTimeValues(text);
-
+            return expression.ParentBinding.ConverterCulture ?? tb.Language.GetSpecificCulture();
         }
 
-        private bool IsValidDateTimeStructure(string text, string format)
-        {
-            // フォーマットから期待される区切り文字を取得
-            var expectedSeparators = format.Where(c => c == '/' || c == ':' || c == ' ')
-                                            .GroupBy(c => c)
-                                            .ToDictionary(g => g.Key, g => g.Count());
+        /// <summary>
+        /// Determines whether the text came from the binding source rather than from the user.
+        /// </summary>
+        private static bool IsExternalChange(TextBox tb)
+            => BindingOperations.GetBindingExpression(tb, TextBox.TextProperty) is { } expression
+               && (!tb.IsKeyboardFocusWithin
+                   || (!expression.IsDirty
+                       && expression.ParentBinding.UpdateSourceTrigger != UpdateSourceTrigger.PropertyChanged));
 
-            foreach (var sep in expectedSeparators)
-            {
-                if (text.Count(c => c == sep.Key) > sep.Value)
-                    return false;
-            }
+        private static bool IsExplicitBinding(TextBox tb)
+            => BindingOperations.GetBindingExpression(tb, TextBox.TextProperty)?.ParentBinding.UpdateSourceTrigger
+               == UpdateSourceTrigger.Explicit;
 
-            // 区切りが連続するのは禁止（途中入力除く）
-            if (Regex.IsMatch(text, @"[\/:\s]{2,}"))
-                return false;
-
-            return true;
-        }
-        private bool IsValidDateTimeValues(string text)
-        {
-            var parts = Regex.Split(text, @"[\/:\s]");
-
-            // yyyy MM dd HH mm ss の順を仮定
-            int? year = null, month = null, day = null;
-            int? hour = null;//, minute = null, second = null;
-
-            int index = 0;
-
-            foreach (var part in parts)
-            {
-                if (string.IsNullOrEmpty(part))
-                {
-                    index++;
-                    continue;
-                }
-
-                if (!int.TryParse(part, out var value))
-                    return false;
-
-                switch (index)
-                {
-                    case 0: // year
-                        if (part.Length > 4) return false;
-                        year = value;
-                        break;
-
-                    case 1: // month
-                        if (value < 1 || value > 12) return false;
-                        month = value;
-                        break;
-
-                    case 2: // day
-                        if (value < 1 || value > 31) return false;
-
-                        // 年月が揃っていたら月日制約をかける
-                        if (year.HasValue && month.HasValue &&
-                            part.Length == 2 &&
-                            IsDayExceedsMonth(year.Value, month.Value, value))
-                            return false;
-
-                        day = value;
-                        break;
-
-                    case 3: // hour
-                        if (value < 0 || value > 23) return false;
-                        hour = value;
-                        break;
-
-                    case 4: // minute
-                    case 5: // second
-                        if (value < 0 || value > 59) return false;
-                        break;
-                }
-
-                index++;
-            }
-
-            return true;
-        }
-        private bool IsDayExceedsMonth(int year, int month, int day)
-        {
-            try
-            {
-                DateTime.DaysInMonth(year, month);
-                return day > DateTime.DaysInMonth(year, month);
-            }
-            catch
-            {
-                return true;
-            }
-        }
-
-        private bool IsPartialDateTime(string text)
-        {
-            var parts = Regex.Split(text, @"[\/\:\s]");
-
-            foreach (var part in parts)
-            {
-                if (part.Length == 0)
-                    continue;
-
-                if (!int.TryParse(part, out var value))
-                    return false;
-
-                // 年は桁数だけ見る（値制限なし）
-                if (part.Length <= 4)
-                    continue;
-
-                // 月・日・時・分・秒の上限
-                if (value < 0 || value > 59)
-                    return false;
-            }
-
-            return true;
-        }
-
-        #endregion
+        private static string Normalize(string text) => CharacterInputRule.ToHalfWidth(text);
 
         private static string GetNextText(TextBox tb, string input)
+            => tb.Text.Remove(tb.SelectionStart, tb.SelectionLength).Insert(tb.SelectionStart, input);
+
+        /// <summary>Removes characters that are not allowed and keeps the caret at the same place.</summary>
+        private void ApplyCharacterFilter(TextBox tb)
         {
-            var text = tb.Text ?? "";
-            var start = tb.SelectionStart;
-            var length = tb.SelectionLength;
+            var rule = CreateCharacterRule(tb);
+            var original = tb.Text;
+            var filtered = rule.Filter(original);
 
-            return text.Remove(start, length).Insert(start, input);
-        }
-
-        private static string NormalizeInput(string text)
-        {
-            if (string.IsNullOrEmpty(text))
-                return text;
-
-            // 全角英数 → 半角
-            return text
-                .Normalize(NormalizationForm.FormKC);
-        }
-
-        #region validation for Text
-
-        [Obsolete]
-        private bool IsAllowedText(string text, TextBox tb)
-        {
-            foreach (var c in text)
+            if (original != filtered)
             {
-                if (!IsAllowedChar(c, tb))
-                    return false;
-            }
-            return true;
-        }
-        private string FilterAllowedText(string text, TextBox tb)
-        {
-            if (string.IsNullOrEmpty(text))
-                return text;
+                int caret = rule.Filter(original[..tb.CaretIndex]).Length;
+                ReplaceText(tb, filtered, caret);
 
-            var sb = new StringBuilder(text.Length);
-
-            foreach (char c in text)
-            {
-                if (IsAllowedChar(c, tb))
-                    sb.Append(c);
+                // The editor moves the caret once more after an IME commit.
+                tb.Dispatcher.BeginInvoke(DispatcherPriority.Input, () =>
+                {
+                    if (tb.Text == filtered)
+                        tb.CaretIndex = caret;
+                });
             }
 
-            return sb.ToString();
+            _lastAcceptedText = filtered;
         }
 
-        private bool IsAllowedChar(char c, TextBox tb)
+        /// <summary>
+        /// Replaces the text without validating it again. Bindings stay intact because the current value is set.
+        /// </summary>
+        private void ReplaceText(TextBox tb, string text, int caret)
         {
-            var allowedTypes = TextBoxInput.GetAllowedCharTypes(tb);
-            var allowedChars = TextBoxInput.GetAllowedChars(tb);
-            var deniedChars = TextBoxInput.GetDeniedChars(tb);
-
-            // ① 明示的禁止
-            if (!string.IsNullOrEmpty(deniedChars) && deniedChars.Contains(c))
-                return false;
-
-            // ② 明示的許可
-            if (!string.IsNullOrEmpty(allowedChars) && allowedChars.Contains(c))
-                return true;
-
-            // ③ 種類判定（Unicodeベース）
-
-            // 数字
-            if (char.IsDigit(c))
-                return allowedTypes.HasFlag(AllowedCharTypes.Digit);
-
-            // 半角英字
-            if (c <= 0x007A && char.IsLower(c))
-                return allowedTypes.HasFlag(AllowedCharTypes.LowerAlpha);
-
-            if (c <= 0x005A && char.IsUpper(c))
-                return allowedTypes.HasFlag(AllowedCharTypes.UpperAlpha);
-
-            // 半角記号（ASCII）
-            if (c <= 0x007F && (char.IsPunctuation(c) || char.IsSymbol(c)))
-                return allowedTypes.HasFlag(AllowedCharTypes.HalfWidthSymbol);
-
-            // 半角カナ
-            if (c >= 0xFF65 && c <= 0xFF9F)
-                return allowedTypes.HasFlag(AllowedCharTypes.HalfKana);
-           
-            if (IsProlongedSoundMark(c))
+            _isInternalUpdate = true;
+            try
             {
-                return allowedTypes.HasFlag(AllowedCharTypes.Hiragana)
-                    || allowedTypes.HasFlag(AllowedCharTypes.Katakana)
-                    || allowedTypes.HasFlag(AllowedCharTypes.FullWidth);
+                tb.SetCurrentValue(TextBox.TextProperty, text);
+                tb.CaretIndex = Math.Clamp(caret, 0, tb.Text.Length);
             }
-
-            // ひらがな
-            if ((c >= 0x3040 && c <= 0x309F) )
-                return allowedTypes.HasFlag(AllowedCharTypes.Hiragana);
-
-            // 全角カタカナ
-            if ((c >= 0x30A0 && c <= 0x30FF))
-                return allowedTypes.HasFlag(AllowedCharTypes.Katakana);
-
-
-
-            // その他の全角（漢字など）
-            return allowedTypes.HasFlag(AllowedCharTypes.FullWidth);
+            finally
+            {
+                // Validation would stay disabled for good if this flag were not reset.
+                _isInternalUpdate = false;
+            }
         }
-
-        private static bool IsProlongedSoundMark(char c)
-    => c == 'ー';
-
-        #endregion
 
         #endregion
 
         #region Now
 
-
         private void KeyDownForNow(TextBox tb, KeyEventArgs e)
         {
-
-            if (TextBoxInput.GetFormatType(tb) != InputFormatType.DateTime)
+            if (e.Key != Key.OemSemicolon
+                || tb.IsReadOnly
+                || TextBoxInput.GetFormatType(tb) != InputFormatType.DateTime
+                || !TextBoxInput.GetEnableNowDateInput(tb))
                 return;
 
-            if (TextBoxInput.GetEnableNowDateInput(tb) == false)
+            DateTime value;
+            if (Keyboard.Modifiers == ModifierKeys.Control)
+                value = DateTime.Today;
+            else if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift))
+                value = DateTime.Now;
+            else
                 return;
 
-            // Ctrl + ;
-            if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.OemSemicolon)
-            {
-                SetToday(tb);
-                e.Handled = true;
-                return;
-            }
-
-            // Ctrl + Shift + ;
-            if (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift)
-                && e.Key == Key.OemSemicolon)
-            {
-                SetNow(tb);
-                e.Handled = true;
-            }
-        }
-
-
-        private void SetToday(TextBox tb)
-        {
-            var type = TextBoxInput.GetDateTimeFormat(tb);
-            var format = GetDisplayFormat(type);
-
-            var dt = DateTime.Today;
-
-            tb.Text = dt.ToString(format);
-            _lastValidText = tb.Text;
-        }
-        private void SetNow(TextBox tb)
-        {
-            var type = TextBoxInput.GetDateTimeFormat(tb);
-            var format = GetDisplayFormat(type);
-
-            var dt = DateTime.Now;
-
-            tb.Text = dt.ToString(format);
-            _lastValidText = tb.Text;
-        }
-        private DateTime ApplyDateTimeType(DateTime dt, DateTimeFormatType type)
-        {
-            return type switch
-            {
-                DateTimeFormatType.HHmm or DateTimeFormatType.HHmmss =>
-                    DateTime.Today.Add(dt.TimeOfDay),
-
-                DateTimeFormatType.mmss =>
-                    DateTime.Today.AddMinutes(dt.Minute).AddSeconds(dt.Second),
-
-                _ => dt
-            };
-        }
-
-
-        #endregion
-
-        #region UpdateSource
-
-        private void UpdateSource(TextBox tb, KeyEventArgs e)
-        {
-            if (e.Key != Key.Enter)
-                return;
-            var type = TextBoxInput.GetFormatType(tb);
-
-            if (IsImeComposing(type)) return;
-            // フォーマット & 確定処理
-            CommitText(tb);
-
+            var text = DateTimeInputRule.Format(value, TextBoxInput.GetDateTimeFormat(tb));
+            ReplaceText(tb, text, text.Length);
+            _lastAcceptedText = text;
             e.Handled = true;
-        }
-
-        private void CommitText(TextBox tb)
-        {
-            var type = TextBoxInput.GetFormatType(tb);
-
-            // 空文字はそのまま返す
-            if (string.IsNullOrWhiteSpace(tb.Text))
-            {
-                UpdateBindingSource(tb);
-                _lastValidText = tb.Text;
-                return;
-            }
-
-
-            // 厳密チェック & フォーマット
-            ApplyFormat(tb);
-
-            // ★ ここが本題
-            UpdateBindingSource(tb);
-        }
-
-        private void UpdateBindingSource(TextBox tb)
-        {
-            BindingExpressionBase be =
-                BindingOperations.GetBindingExpressionBase(
-                    tb,
-                    TextBox.TextProperty);
-
-            be?.UpdateSource();
         }
 
         #endregion
 
         #region IME
 
-        private void OnTextInputStart(object sender, TextCompositionEventArgs e)
+        private void RestoreIme(TextBox tb)
         {
-            _isImeComposing = true;
+            if (!_isImeDisabledByBehavior)
+                return;
+
+            InputMethod.SetIsInputMethodEnabled(tb, true);
+            _isImeDisabledByBehavior = false;
         }
 
-        private void OnTextInputUpdate(object sender, TextCompositionEventArgs e)
-        {
-            _isImeComposing = true;
-        }
+        private void OnTextInputStart(object sender, TextCompositionEventArgs e) => _isImeComposing = true;
 
-        private void OnTextInputCompleted(object sender, TextCompositionEventArgs e)
-        {
-            _isImeComposing = false;
-        }
+        private void OnTextInputUpdate(object sender, TextCompositionEventArgs e) => _isImeComposing = true;
 
+        private void OnTextInputCompleted(object sender, TextCompositionEventArgs e) => _isImeComposing = false;
 
         #endregion
     }

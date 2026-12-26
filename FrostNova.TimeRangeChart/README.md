@@ -135,7 +135,8 @@ public partial class MyViewModel : ObservableObject
 | `StartTime` | `DateTime` | チャートの開始時刻 |
 | `EndTime` | `DateTime` | チャートの終了時刻 |
 | `ScaleIncrement` | `TimeSpan` | 主目盛の間隔（例: `TimeSpan.FromDays(1)`） |
-| `SubScaleFormat` | `string` | 副目盛のフォーマット文字列（例: `"HH:mm"`） |
+| `SubScaleIncrement` | `TimeSpan` | 副目盛の間隔。既定の 0 では描かない。間隔が狭くなりすぎる幅でも描かない |
+| `SubScaleFormat` | `string` | 副目盛のフォーマット文字列（例: `":mm"`）。`HeaderLabelPlacement="Line"` で、文字が入る幅があるときに表示する |
 | `HeaderFormat` | `string` | ヘッダの日時フォーマット（例: `"MM/dd"`、`"yyyy/MM"`） |
 | `MinSpan` | `TimeSpan` | タスクの最小幅（ドラッグ時の下限） |
 | `TimeUnit` | `TimeUnitType` | `Normal`（時間・日単位）/ `Month`（月単位）|
@@ -147,6 +148,8 @@ public partial class MyViewModel : ObservableObject
 |---|---|---|---|
 | `WidthPerRuledLine` | `double` | `100` | 1目盛あたりのピクセル幅 |
 | `RuledLineThickness` | `double` | `1` | グリッド線の太さ |
+| `HeaderLabelPlacement` | `HeaderLabelPlacement` | `Cell` | 目盛りラベルの位置。`Cell` は列の中央（日付向き）、`Line` は罫線の位置（時刻向き。右端の線にも付く） |
+| `ColumnHeaderBackground` | `Brush` | テーマの見出し色 | 時間軸ヘッダの帯と左上隅の地色 |
 | `RuledLineFill` | `Brush` | — | グリッド線の色 |
 | `ChartHeight` | `double` | `80` | 行の基本高さ |
 | `MinRowWidth` | `double` | — | 行ヘッダの最小幅 |
@@ -173,6 +176,23 @@ public partial class MyViewModel : ObservableObject
 |---|---|---|---|
 | `AllowMultiSelection` | `bool` | `true` | 複数タスクの選択を許可 |
 | `AllowMultiDrag` | `bool` | `true` | 複数タスクの同時ドラッグを許可 |
+| `AllowKeyboardOperation` | `bool` | `true` | キーボード操作を許可 |
+
+### キーボード操作
+
+タスクバーをクリックするか、Tab でチャートに移ると使えます。
+
+| キー | 動作 |
+|---|---|
+| 矢印 | 隣のタスクを選択する（左右は同じ行、上下はタスクのある次の行） |
+| `Ctrl`+左右 | 選択中のタスクを `MinSpan` 刻みで動かす |
+| `Ctrl`+上下 | 隣の行へ移す |
+| `Shift`+左右 | 終了時刻を変える |
+| `Ctrl`+`Shift`+左右 | 開始時刻を変える |
+| `Ctrl`+`A` / `Esc` | すべて選択 / 選択を解除 |
+| `Delete` | `TaskDeleteRequested` を発生させる（チャート側では削除しない） |
+
+ドラッグと同じ設定（`CanDrag`、`CanExpandSpan`、`CanDragTasksBetweenRows` など）に従い、同じイベントが1回押すごとに発生します。
 
 ### ビューポート（読み取り専用）
 
@@ -247,11 +267,11 @@ public class MyTemplateSelector : DataTemplateSelector
 
 | プロパティ | 型 | 説明 |
 |---|---|---|
-| `CanDrag` | `bool` | 移動ドラッグを許可 |
-| `CanExpandSpan` | `bool` | 左右のリサイズハンドルを表示 |
+| `CanDrag` | `bool` | 移動を許可（モデルの `CanDrag` と両方が `true` のときだけ動かせる） |
+| `CanExpandSpan` | `bool` | 伸縮を許可し、左右のハンドルを表示（モデルの `CanExpandSpan` と両方が `true` のとき） |
 | `MinSpan` | `TimeSpan?` | タスク個別の最小幅 |
 | `Height` | `double` | バーの高さ |
-| `SelectedBorderBrush` | `Brush` | 選択時の枠色（既定: 赤） |
+| `SelectedBorderBrush` | `Brush` | 選択時の枠色（既定: テーマのアクセント色） |
 | `SelectedBorderThickness` | `Thickness` | 選択時の枠幅 |
 
 ---
@@ -379,6 +399,7 @@ for (var day = chartStart; day <= chartEnd; day = day.AddDays(1))
 | `TaskDragEnd` | `DragDropRangeEventArgs` | ドラッグ完了時（時間移動・リサイズ） |
 | `PreviewTaskDrop` | `DropOnRowEventArgs` | 行をまたぐドロップ確定前（キャンセル可） |
 | `TaskDrop` | `DropOnRowEventArgs` | 行をまたぐドロップ確定後（キャンセル可） |
+| `TaskDeleteRequested` | `TaskDeleteRequestedEventArgs` | `Delete` が押されたとき。`Tasks` のタスクを削除したら `Handled` を `true` にする |
 
 ### XAML での購読（Microsoft.Xaml.Behaviors 使用例）
 
