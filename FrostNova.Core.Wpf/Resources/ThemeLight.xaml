@@ -68,6 +68,10 @@
     <SolidColorBrush x:Key="FrostNova.Brush.ControlHoverBorder" Color="#7EB4EA" />
     <SolidColorBrush x:Key="FrostNova.Brush.ControlFocusBorder" Color="#569DE5" />
     <SolidColorBrush x:Key="FrostNova.Brush.PlaceholderText" Color="#909090" />
+    <!-- タグ(TagBox)の札 -->
+    <SolidColorBrush x:Key="FrostNova.Brush.TagFace" Color="#40B0A0" />
+    <SolidColorBrush x:Key="FrostNova.Brush.TagText" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.TagButton" Color="#2BD0D0" />
     <SolidColorBrush x:Key="FrostNova.Brush.InputBorder" Color="#C0C0C0" />
 
     <!-- スクロールバー（半透明。親の地色に薄く乗る） -->

@@ -28,6 +28,10 @@
             <TextBlock Style="{StaticResource title}" Text="SearchComboBox（3000件。かな・カナ、全角・半角を区別しません）" />
             <ctrls:SearchComboBox x:Name="search" MaxRecentItems="3" Placeholder="取引先を選択" />
 
+            <TextBlock Style="{StaticResource title}" Text="ButtonTextBox（ボタンは F4 でも押せます）" />
+            <ctrls:ButtonTextBox x:Name="folder" ButtonClick="OnFolderClick" ButtonToolTip="選択" />
+            <ctrls:ButtonTextBox Margin="0,8,0,0" ButtonClick="OnFolderClick" ButtonContent="参照" IsReadOnly="True" Text="入力はできず、ボタンで選ぶだけ" />
+
             <TextBlock Style="{StaticResource title}" Text="TagBox（Enter・カンマで追加、Backspace で削除）" />
             <ctrls:TagBox x:Name="tags" Placeholder="タグを追加" />
 

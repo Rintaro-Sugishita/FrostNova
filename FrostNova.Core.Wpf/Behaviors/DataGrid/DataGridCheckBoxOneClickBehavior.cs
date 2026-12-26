@@ -3,7 +3,6 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
-using System.Windows.Media;
 
 namespace FrostNova.Core.Wpf.Behaviors
 {
@@ -57,7 +56,7 @@ namespace FrostNova.Core.Wpf.Behaviors
             while (element != null)
             {
                 if (element is T target) return target;
-                element = VisualTreeHelper.GetParent(element);
+                element = CellPress.GetParent(element);
             }
             return null;
         }

@@ -22,8 +22,8 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}">
                         <Grid>
-                            <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない -->
-                            <Border Height="24"/>
+                            <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない(Viewbox が縮んで場所を譲る) -->
+                            <Viewbox x:Name="usualHeight" Stretch="Fill" StretchDirection="DownOnly"><Border Width="1" Height="24"/></Viewbox>
                             <Grid>
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition/>
@@ -67,6 +67,18 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <!-- 表のセルでは文字の高さに合わせる。置くだけで行が高くならないようにするため -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="att:DataGridEx.IsInCell" Value="True"/>
+                                <Condition Property="BorderThickness" Value="0"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="usualHeight" Property="Visibility" Value="Collapsed"/>
+                        </MultiTrigger>
+                        <!-- 枠なしは表のセルに置くとき。文字の左位置を文字の列と揃える -->
+                        <Trigger Property="BorderThickness" Value="0">
+                            <Setter TargetName="PART_numTextBox" Property="Margin" Value="-4,0,0,0"/>
+                        </Trigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlHoverBorder}"/>
                         </Trigger>

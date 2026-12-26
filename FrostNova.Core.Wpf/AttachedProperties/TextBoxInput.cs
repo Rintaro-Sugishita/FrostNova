@@ -22,7 +22,15 @@ namespace FrostNova.Core.Wpf.AttachedProperties
                 "FormatType",
                 typeof(InputFormatType),
                 typeof(TextBoxInput),
-                new PropertyMetadata(InputFormatType.None));
+                new PropertyMetadata(InputFormatType.None, OnImeRelatedPropertyChanged));
+
+        // 入力中に書式や文字種が変わったら、IME の状態もその場で合わせる
+        private static void OnImeRelatedPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (d is TextBox { IsKeyboardFocused: true } textBox)
+                Microsoft.Xaml.Behaviors.Interaction.GetBehaviors(textBox)
+                    .OfType<Behaviors.TextBoxInputLimitBehavior>().FirstOrDefault()?.UpdateIme();
+        }
 
         #region text properties
 
@@ -31,7 +39,7 @@ namespace FrostNova.Core.Wpf.AttachedProperties
             "AllowedCharTypes",
             typeof(AllowedCharTypes),
             typeof(TextBoxInput),
-            new PropertyMetadata(AllowedCharTypes.All));
+            new PropertyMetadata(AllowedCharTypes.All, OnImeRelatedPropertyChanged));
 
         public static void SetAllowedCharTypes(DependencyObject obj, AllowedCharTypes value)
             => obj.SetValue(AllowedCharTypesProperty, value);

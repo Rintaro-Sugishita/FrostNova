@@ -7,6 +7,8 @@
 
     <Style x:Key="defaultToastItemStyle" TargetType="{x:Type local:ToastItem}">
         <Setter Property="Focusable" Value="False"/>
+        <!-- どこを押しても閉じる -->
+        <Setter Property="Cursor" Value="Hand"/>
         <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Surface}"/>
         <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
         <!-- 種類を示す色 -->

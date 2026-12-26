@@ -1,3 +1,8 @@
+using FrostNova.Core.Wpf.Behaviors;
+using CommunityToolkit.Mvvm.Input;
+using FrostNova.Core.Wpf.Models.DataGrdExtCols;
+using FrostNova.Core.Wpf.AttachedProperties;
+using FrostNova.Core.Common;
 using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Windows;
@@ -10,6 +15,7 @@ using FrostNova.Core.Wpf.Controls;
 
 namespace FrostNova.Core.WpfTest
 {
+    [Collection(Ui.ClickingTests)]
     public class ControlTests
     {
         private static T Part<T>(Control control, string name) where T : class => (T)control.Template.FindName(name, control);
@@ -213,6 +219,378 @@ namespace FrostNova.Core.WpfTest
             Assert.Equal([toast], Ui.Find<ToastItem>(window));
             toast!.Close();
             Assert.True(WaitFor(window, () => !Ui.Find<ToastItem>(window).Any()));
+        });
+
+        [Fact]
+        public void Toast_ClosesWhenClickedAnywhere() => Ui.Run(() =>
+        {
+            var window = Ui.Show(new Grid());
+            var toast = Toast.Show("Saved", ToastKind.Info, Timeout.InfiniteTimeSpan, window)!;
+            Ui.Idle(window);
+            foreach (var routed in new[] { Mouse.MouseDownEvent, Mouse.MouseUpEvent })
+                Ui.Find<TextBlock>(toast).First().RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, 0, MouseButton.Left) { RoutedEvent = routed });
+            Assert.True(WaitFor(window, () => !Ui.Find<ToastItem>(window).Any()));
+        });
+
+        [Theory]
+        [InlineData(ColumnType.text, typeof(TextBox))]
+        [InlineData(ColumnType.numeric, typeof(TextBox))]
+        [InlineData(ColumnType.comboBox, typeof(ComboBox))]
+        [InlineData(ColumnType.checkBox, typeof(CheckBox))]
+        public void ExtensionColumn_IsEditedWithTheAppStyle(ColumnType type, Type editor) => Ui.Run(() =>
+        {
+            var row = new ExtensionRow();
+            row.CustomItems.Add("key", type == ColumnType.checkBox ? false : "1");
+            var grid = new DataGrid { AutoGenerateColumns = false, ItemsSource = new[] { row } };
+            // 列は、スタイルの見えるウィンドウに載る前に作られることがある
+            DataGridEx.SetExtColumnInsertIndex(grid, 0);
+            DataGridEx.SetExtColumns(grid, [new ExtensionColumnInfo { UniqueKey = "key", Type = type }]);
+            Ui.Show(grid);
+            grid.CurrentCell = new DataGridCellInfo(row, grid.Columns[0]);
+            Assert.True(grid.BeginEdit());
+            Ui.Idle(grid);
+
+            var element = Ui.Find<DataGridCell>(grid).First().Content;
+            Assert.IsType(editor, element, exactMatch: false);
+            var expected = type is ColumnType.text or ColumnType.numeric ? "dataGridTextBoxStyle" : (object)editor;
+            Assert.Same(grid.FindResource(expected), ((FrameworkElement)element).Style);
+        });
+
+        [Theory]
+        [InlineData(typeof(DataGridTextColumn), typeof(TextBox))]
+        [InlineData(typeof(DataGridCheckBoxColumn), typeof(CheckBox))]
+        [InlineData(typeof(DataGridComboBoxColumn), typeof(ComboBox))]
+        public void StandardColumn_IsEditedWithTheAppStyle(Type columnType, Type editor) => Ui.Run(() =>
+        {
+            var row = new ExtensionRow();
+            row.CustomItems.Add("key", editor == typeof(CheckBox) ? true : "1");
+            var column = (DataGridColumn)Activator.CreateInstance(columnType)!;
+            var binding = new System.Windows.Data.Binding("CustomItems[key]");
+            if (column is DataGridBoundColumn bound) bound.Binding = binding;
+            if (column is DataGridComboBoxColumn combo) (combo.SelectedItemBinding, combo.ItemsSource) = (binding, new[] { "1", "2" });
+            var grid = new DataGrid { AutoGenerateColumns = false, ItemsSource = new[] { row }, Columns = { column } };
+            Ui.Show(grid);
+
+            var cell = Ui.Find<DataGridCell>(grid).First();
+            if (cell.Content is CheckBox shown)
+            {
+                Assert.Same(grid.FindResource(editor), shown.Style.BasedOn);
+                Assert.False(shown.IsHitTestVisible);
+            }
+            double height = Ui.Find<DataGridRow>(grid).First().ActualHeight;
+            grid.CurrentCell = new DataGridCellInfo(row, column);
+            Assert.True(grid.BeginEdit());
+            Ui.Idle(grid);
+
+            var element = (FrameworkElement)cell.Content;
+            Assert.IsType(editor, element, exactMatch: false);
+            if (editor == typeof(TextBox)) Assert.Same(grid.FindResource("dataGridTextBoxStyle"), element.Style);
+            else Assert.Same(grid.FindResource(editor), element.Style.BasedOn);
+            Assert.Equal(height, Ui.Find<DataGridRow>(grid).First().ActualHeight);
+        });
+
+        [Fact]
+        public void StandardColumn_KeepsItsOwnStyle() => Ui.Run(() =>
+        {
+            var own = new Style(typeof(TextBox));
+            var column = new DataGridTextColumn { EditingElementStyle = own };
+            var added = new DataGridTextColumn();
+            var grid = new DataGrid { AutoGenerateColumns = false, Columns = { column } };
+            Ui.Show(grid);
+            grid.Columns.Add(added);
+            Assert.Same(own, column.EditingElementStyle);
+            Assert.Same(grid.FindResource("dataGridTextBoxStyle"), added.EditingElementStyle);
+        });
+
+        [Fact]
+        public void InputControls_KeepTheirUsualHeightAndFitALowerOne() => Ui.Run(() =>
+        {
+            (Control Control, double Height)[] controls =
+            [
+                (new ComboBox(), 24), (new DatePicker(), 24), (new SearchComboBox(), 26),
+                (new NumericUpDown(), 26), (new TimePicker(), 26), (new TimePickerEditBox(), 26),
+            ];
+            var panel = new StackPanel();
+            foreach (var (control, _) in controls) panel.Children.Add(control);
+            Ui.Show(panel);
+            foreach (var (control, height) in controls)
+                Assert.True(control.ActualHeight >= height - 0.5, $"{control.GetType().Name}: {control.ActualHeight}");
+
+            // 低い高さを指定しても、中身が枠からはみ出す大きさで配置されない
+            foreach (var (control, _) in controls) control.Height = 18;
+            Ui.Idle(panel);
+            foreach (var (control, _) in controls)
+                Assert.All(Ui.Find<Grid>(control), grid => Assert.True(grid.ActualHeight <= 18, $"{control.GetType().Name}: {grid.ActualHeight}"));
+        });
+
+        [Theory]
+        [InlineData(9)]
+        [InlineData(12)]
+        [InlineData(18)]
+        public void ComboBoxColumn_ShowsTheWholeTextInAnUnchangedRow(double fontSize) => Ui.Run(() =>
+        {
+            var row = new ExtensionRow();
+            row.CustomItems.Add("key", "1");
+            var standard = new DataGridComboBoxColumn { SelectedItemBinding = new System.Windows.Data.Binding("CustomItems[key]"), ItemsSource = new[] { "1", "2" } };
+            var grid = new DataGrid { AutoGenerateColumns = false, FontSize = fontSize, ItemsSource = new[] { row }, Columns = { standard } };
+            DataGridEx.SetExtColumnInsertIndex(grid, 1);
+            DataGridEx.SetExtColumns(grid, [new ExtensionColumnInfo { UniqueKey = "key", Type = ColumnType.comboBox, Options = [new ComboBoxOption { Value = "1", Label = "Ag" }] }]);
+            Ui.Show(grid);
+            double height = Ui.Find<DataGridRow>(grid).First().ActualHeight;
+            foreach (var column in grid.Columns)
+            {
+                grid.CurrentCell = new DataGridCellInfo(row, column);
+                Assert.True(grid.BeginEdit());
+                Ui.Idle(grid);
+                Assert.Equal(height, Ui.Find<DataGridRow>(grid).First().ActualHeight);
+                var combo = (ComboBox)Ui.Find<DataGridCell>(grid).Single(cell => cell.IsEditing).Content;
+                var text = Ui.Find<TextBlock>(combo).First();
+                double top = text.TranslatePoint(new Point(), combo).Y;
+                Assert.True(top >= 0 && top + text.ActualHeight <= combo.ActualHeight, $"{top}+{text.ActualHeight} in {combo.ActualHeight}");
+                grid.CommitEdit(DataGridEditingUnit.Row, true);
+            }
+        });
+
+        [Theory]
+        [InlineData(false)]
+        [InlineData(true)]
+        public void EditOnEnter_ControlsWorkWithTheFirstClick(bool withOneClickBehavior) => Ui.Run(() =>
+        {
+            int clicks = 0;
+            var rows = new[] { new ExtensionRow(), new ExtensionRow() };
+            foreach (var row in rows)
+            {
+                row.CustomItems.Add("check", false);
+                row.CustomItems.Add("date", DateTime.Today);
+                row.CustomItems.Add("button", "");
+            }
+            var standard = new DataGridCheckBoxColumn { Binding = new System.Windows.Data.Binding("CustomItems[check]") };
+            var grid = new DataGrid { AutoGenerateColumns = false, ItemsSource = rows, Columns = { standard } };
+            DataGridEx.SetExtColumnInsertIndex(grid, 1);
+            DataGridEx.SetExtColumns(grid,
+            [
+                new ExtensionColumnInfo { UniqueKey = "check", Type = ColumnType.checkBox },
+                new ExtensionColumnInfo { UniqueKey = "date", Type = ColumnType.date },
+                new ExtensionColumnInfo { UniqueKey = "button", HeaderText = "Run", Type = ColumnType.button, Command = new RelayCommand(() => clicks++) },
+            ]);
+            DataGridEx.SetIsEditOnEnter(grid, true);
+            if (withOneClickBehavior) Microsoft.Xaml.Behaviors.Interaction.GetBehaviors(grid).Add(new DataGridCheckBoxOneClickBehavior());
+            Ui.Show(grid);
+            DataGridCell Cell(int row, int column) => Ui.Find<DataGridCell>(Ui.Find<DataGridRow>(grid).ElementAt(row)).ElementAt(column);
+
+            for (int row = 0; row < rows.Length; row++)
+            {
+                foreach (int column in new[] { 0, 1 })
+                {
+                    bool before = Ui.Find<CheckBox>(Cell(row, column)).Single().IsChecked == true;
+                    foreach (bool expected in new[] { !before, before, !before })
+                    {
+                        Ui.Click(Ui.Find<CheckBox>(Cell(row, column)).Single());
+                        Assert.Equal(expected, Ui.Find<CheckBox>(Cell(row, column)).Single().IsChecked);
+                    }
+                }
+
+                Ui.Click(Ui.Find<FrameworkElement>(Cell(row, 2)).First(DataGridEx.GetIsCellButton));
+                var date = Ui.Find<DatePicker>(Cell(row, 2)).Single();
+                Assert.True(date.IsDropDownOpen);
+                date.IsDropDownOpen = false;
+                Ui.Idle(grid);
+
+                Ui.Click(Ui.Find<Button>(Cell(row, 3)).Single());
+                Assert.Equal(row + 1, clicks);
+            }
+        });
+
+        [Fact]
+        public void EditOnEnter_TabStopsOncePerCellInBothDirections() => Ui.Run(() =>
+        {
+            var row = new ExtensionRow();
+            row.CustomItems.Add("text", "a");
+            row.CustomItems.Add("button", "");
+            row.CustomItems.Add("date", DateTime.Today);
+            row.CustomItems.Add("check", false);
+            var grid = new DataGrid { AutoGenerateColumns = false, ItemsSource = new[] { row } };
+            DataGridEx.SetExtColumnInsertIndex(grid, 0);
+            DataGridEx.SetExtColumns(grid,
+            [
+                new ExtensionColumnInfo { UniqueKey = "text", Type = ColumnType.text },
+                new ExtensionColumnInfo { UniqueKey = "button", HeaderText = "Run", Type = ColumnType.button },
+                new ExtensionColumnInfo { UniqueKey = "date", Type = ColumnType.date },
+                new ExtensionColumnInfo { UniqueKey = "check", Type = ColumnType.checkBox },
+            ]);
+            DataGridEx.SetIsEditOnEnter(grid, true);
+            Ui.Show(grid, 600);
+            Ui.Find<DataGridCell>(grid).First().Focus();
+            Ui.Idle(grid);
+
+            Type[] stops = [typeof(Button), typeof(DatePickerTextBox), typeof(CheckBox), typeof(DatePickerTextBox), typeof(Button), typeof(TextBox)];
+            if (Keyboard.FocusedElement is DataGridCell) Ui.Tab(false); // the first focus stays on the cell
+            for (int i = 0; i < stops.Length; i++)
+            {
+                Ui.Tab(isBackward: i >= 3);
+                Assert.IsType(stops[i], Keyboard.FocusedElement);
+            }
+        });
+
+        [Fact]
+        public void EditingCell_KeepsTheTextWhereItWas() => Ui.Run(() =>
+        {
+            var row = new ExtensionRow();
+            row.CustomItems.Add("key", "1");
+            var grid = new DataGrid
+            {
+                AutoGenerateColumns = false, ItemsSource = new[] { row },
+                Columns = { new DataGridComboBoxColumn { SelectedItemBinding = new System.Windows.Data.Binding("CustomItems[key]"), ItemsSource = new[] { "1", "2" }, Width = 100 } },
+            };
+            DataGridEx.SetExtColumnInsertIndex(grid, 1);
+            DataGridEx.SetExtColumns(grid,
+            [
+                new ExtensionColumnInfo { UniqueKey = "key", Type = ColumnType.comboBox, Width = "100", Options = [new ComboBoxOption { Value = "1", Label = "Ag" }] },
+                new ExtensionColumnInfo { UniqueKey = "key", Type = ColumnType.numeric, Width = "100" },
+                new ExtensionColumnInfo { UniqueKey = "key", Type = ColumnType.text, Width = "100" },
+            ]);
+            Ui.Show(grid, 600);
+            foreach (var column in grid.Columns)
+            {
+                var cell = Ui.Find<DataGridCell>(grid).Single(c => c.Column == column);
+                var before = TextPosition(cell);
+                if (column is DataGridComboBoxColumn)
+                    Assert.Equal(TextPosition(Ui.Find<DataGridCell>(grid).Last()).X, before.X, 0.1); // the same as in the text column
+                grid.CurrentCell = new DataGridCellInfo(row, column);
+                Assert.True(grid.BeginEdit());
+                Ui.Idle(grid);
+                var moved = TextPosition(cell) - before;
+                Assert.True(moved.Length < 0.6, $"{column.GetType().Name}: {moved}");
+                grid.CommitEdit(DataGridEditingUnit.Row, true);
+            }
+
+            // 左揃えは文字の左端、右揃えは右端で比べる
+            static Point TextPosition(DataGridCell cell)
+            {
+                if (cell.Content is TextBox box)
+                    return box.TranslatePoint(box.GetRectFromCharacterIndex(box.TextAlignment == TextAlignment.Right ? box.Text.Length : 0).TopLeft, cell);
+                var text = cell.Content as TextBlock ?? Ui.Find<TextBlock>(cell).First();
+                return text.TranslatePoint(new Point(text.TextAlignment == TextAlignment.Right ? text.ActualWidth : 0, 0), cell);
+            }
+        });
+
+        [Fact]
+        public void InputControls_StartTheirTextAtTheSamePlace() => Ui.Run(() =>
+        {
+            static Control[] Create() =>
+            [
+                new ComboBox { ItemsSource = new[] { "1" }, SelectedIndex = 0 }, new ComboBox { IsEditable = true, Text = "1" },
+                new SearchComboBox { ItemsSource = new[] { "1" }, SelectedItem = "1" }, new DatePicker { SelectedDate = DateTime.Today },
+                new DatePicker(), new TimePickerEditBox { TimeValue = TimeSpan.Zero }, new MultiDatePicker(),
+            ];
+            var inForm = Create();
+            var inCell = Create();
+            var panel = new StackPanel();
+            foreach (var control in inForm) panel.Children.Add(control);
+            foreach (var control in inCell)
+            {
+                control.BorderThickness = new Thickness(0); // as in a cell
+                panel.Children.Add(control);
+            }
+            Ui.Show(panel, height: 600);
+            foreach (var control in inForm) Assert.Equal(7, TextLeft(control), 0.1);
+            // セルの枠 1.5 と合わせて 3.5 になり、文字の列と揃う
+            foreach (var control in inCell) Assert.Equal(2, TextLeft(control), 0.1);
+
+            static double TextLeft(Control control)
+            {
+                if (Ui.Find<TextBox>(control).FirstOrDefault(b => b.IsVisible && b.Text != "") is { } box)
+                    return box.TranslatePoint(box.GetRectFromCharacterIndex(0).TopLeft, control).X;
+                return Ui.Find<TextBlock>(control).First(t => t.IsVisible && t.Text != "").TranslatePoint(new Point(), control).X;
+            }
+        });
+
+        [Theory]
+        [InlineData(10)]
+        [InlineData(12)]
+        [InlineData(18)]
+        public void Row_IsAsHighAsItsTextWhateverTheColumn(double fontSize) => Ui.Run(() =>
+        {
+            var textOnly = RowHeight(null);
+            foreach (var type in Enum.GetValues<ColumnType>())
+                AssertSame(type.ToString(), RowHeight(null, type));
+            foreach (var type in new[] { typeof(DatePicker), typeof(TimePickerEditBox), typeof(TimePicker), typeof(NumericUpDown), typeof(SearchComboBox), typeof(ComboBox), typeof(MultiDatePicker) })
+            {
+                var factory = new FrameworkElementFactory(type);
+                factory.SetValue(Control.BorderThicknessProperty, new Thickness(0));
+                if (type == typeof(TimePickerEditBox)) factory.SetValue(TimePickerEditBox.TimeValueProperty, TimeSpan.Zero);
+                AssertSame(type.Name, RowHeight(new DataGridTemplateColumn { CellTemplate = new DataTemplate { VisualTree = factory } }));
+            }
+
+            void AssertSame(string name, double height) => Assert.True(Math.Abs(textOnly - height) < 0.1, $"{name}: {height} (text only: {textOnly})");
+
+            double RowHeight(DataGridColumn? column, ColumnType? type = null)
+            {
+                var row = new ExtensionRow();
+                row.CustomItems.Add("k", type switch { ColumnType.checkBox => false, ColumnType.numeric => 1m, ColumnType.date => DateTime.Today, ColumnType.time => TimeSpan.Zero, _ => "1" });
+                var grid = new DataGrid { ItemsSource = new[] { row }, AutoGenerateColumns = false, FontSize = fontSize };
+                grid.Columns.Add(new DataGridTextColumn { Header = "a", Binding = new Binding("CustomItems[k]") });
+                if (column != null) grid.Columns.Add(column);
+                DataGridEx.SetExtColumnInsertIndex(grid, 1);
+                if (type is { } extension)
+                    DataGridEx.SetExtColumns(grid, [new ExtensionColumnInfo { UniqueKey = "k", HeaderText = "b", Type = extension, Options = [new() { Value = "1", Label = "1" }] }]);
+                Ui.Show(grid);
+                return Ui.Find<DataGridRow>(grid).First().ActualHeight;
+            }
+        });
+
+        [Fact]
+        public void InputLimit_FollowsTheFormatWhileFocused() => Ui.Run(() =>
+        {
+            var box = new TextBox();
+            TextBoxBehaviors.SetEnableTextInputLimit(box, true);
+            Ui.Show(box);
+            Keyboard.Focus(box);
+            Assert.True(InputMethod.GetIsInputMethodEnabled(box));
+            TextBoxInput.SetFormatType(box, InputFormatType.Integer);
+            Assert.False(InputMethod.GetIsInputMethodEnabled(box));
+            TextBoxInput.SetFormatType(box, InputFormatType.None);
+            Assert.True(InputMethod.GetIsInputMethodEnabled(box));
+        });
+
+        [Fact]
+        public void InputLimit_TurnsTheImeOnOnlyWhereJapaneseIsRequired() => Ui.Run(() =>
+        {
+            var box = new TextBox();
+            var other = new TextBox();
+            TextBoxInput.SetAllowedCharTypes(box, AllowedCharTypes.Hiragana | AllowedCharTypes.Digit);
+            TextBoxBehaviors.SetEnableTextInputLimit(box, true);
+            Ui.Show(new StackPanel { Children = { box, other } });
+            Keyboard.Focus(other);
+            InputMethod.Current.ImeState = InputMethodState.On;
+            if (InputMethod.Current.ImeState != InputMethodState.On) return; // no IME on this computer
+            InputMethod.Current.ImeState = InputMethodState.Off;
+
+            Keyboard.Focus(box);
+            Assert.Equal(InputMethodState.On, InputMethod.Current.ImeState);
+            Assert.True(InputMethod.Current.ImeConversionMode.HasFlag(ImeConversionModeValues.Native | ImeConversionModeValues.FullShape));
+            TextBoxInput.SetAllowedCharTypes(box, AllowedCharTypes.Hiragana | AllowedCharTypes.AlphaNumeric);
+            Assert.Equal(InputMethodState.Off, InputMethod.Current.ImeState);
+            TextBoxInput.SetAllowedCharTypes(box, AllowedCharTypes.Katakana);
+            Assert.Equal(InputMethodState.On, InputMethod.Current.ImeState);
+            Assert.True(InputMethod.Current.ImeConversionMode.HasFlag(ImeConversionModeValues.Katakana));
+            Keyboard.Focus(other);
+            Assert.Equal(InputMethodState.Off, InputMethod.Current.ImeState);
+        });
+
+        private sealed class ExtensionRow
+        {
+            public ObservableDictionary<string, object> CustomItems { get; } = new();
+        }
+
+        [Fact]
+        public void TabControl_StretchesTheContent() => Ui.Run(() =>
+        {
+            var content = new Grid();
+            var tabs = new TabControl { Items = { new TabItem { Header = "a", Content = content } } };
+            Ui.Show(tabs);
+            Assert.True(content.ActualWidth > tabs.ActualWidth - 20, $"{content.ActualWidth}");
+            Assert.True(content.ActualHeight > tabs.ActualHeight - 60, $"{content.ActualHeight}");
         });
 
         [Fact]

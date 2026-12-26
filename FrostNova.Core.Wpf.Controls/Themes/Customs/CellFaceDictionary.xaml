@@ -1,0 +1,83 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                    xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
+                    xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls">
+    <!--
+    表示中のセルに描くボタンの絵。編集中に置く部品(DatePicker など)のボタンと、大きさも位置も同じにしてある。
+    部品側のボタンを変えたら、ここも合わせること(EditingCell_LooksTheSame のテストが食い違いを見つける)。
+    -->
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
+    </ResourceDictionary.MergedDictionaries>
+
+    <x:Static x:Key="FrostNova.Cell.DatePlaceholder" Member="local:ControlText.SelectDate"/>
+
+    <DataTemplate x:Key="FrostNova.Cell.DateButton">
+        <Grid Width="24" Margin="1,0" Background="Transparent">
+            <Border x:Name="overlay" CornerRadius="3" Opacity="0" Background="{DynamicResource FrostNova.Brush.Text}"/>
+            <Path Data="M1,3.5 H12 M3.5,0.5 V2 M9.5,0.5 V2 M2,1.8 H11 A1,1 0 0 1 12,2.8 V11 A1,1 0 0 1 11,12 H2 A1,1 0 0 1 1,11 V2.8 A1,1 0 0 1 2,1.8 Z"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" Stroke="{DynamicResource FrostNova.Brush.TextSub}"/>
+        </Grid>
+        <DataTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="overlay" Property="Opacity" Value="0.1"/></Trigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <DataTemplate x:Key="FrostNova.Cell.TimeButton">
+        <Grid Width="26" Margin="1,0" Background="Transparent">
+            <Border x:Name="overlay" CornerRadius="3" Opacity="0" Background="{DynamicResource FrostNova.Brush.Text}"/>
+            <TextBlock Style="{x:Null}" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{DynamicResource FrostNova.Brush.Text}"
+                       FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" FontSize="13" Text="&#xe823;"/>
+        </Grid>
+        <DataTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="overlay" Property="Opacity" Value="0.1"/></Trigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- 列ごとの ButtonContent を DataContext に受け取る -->
+    <DataTemplate x:Key="FrostNova.Cell.TextButton">
+        <Grid MinWidth="24" Margin="1,0" Background="Transparent">
+            <Border x:Name="overlay" CornerRadius="3" Opacity="0" Background="{DynamicResource FrostNova.Brush.Text}"/>
+            <ContentPresenter Margin="5,0" HorizontalAlignment="Center" VerticalAlignment="Center"
+                              TextElement.Foreground="{DynamicResource FrostNova.Brush.TextSub}"
+                              Content="{Binding ButtonContent}" ContentTemplate="{Binding ButtonContentTemplate}"/>
+        </Grid>
+        <DataTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="overlay" Property="Opacity" Value="0.1"/></Trigger>
+        </DataTemplate.Triggers>
+    </DataTemplate>
+
+    <!-- コンボの列の表示中。文字と山形の位置は FrostNovaComboBoxStyle の枠なしと同じ -->
+    <Style x:Key="dataGridComboBoxElementStyle" TargetType="{x:Type ComboBox}">
+        <Setter Property="IsSynchronizedWithCurrentItem" Value="False"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type ComboBox}">
+                    <Grid>
+                        <ContentPresenter Margin="2,0,24,0" VerticalAlignment="Center"
+                                          Content="{TemplateBinding SelectionBoxItem}"
+                                          ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
+                                          ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
+                                          ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+                        <Border x:Name="button" att:DataGridEx.IsCellButton="True" Width="24" HorizontalAlignment="Right" Background="Transparent"/>
+                        <Border x:Name="overlay" Width="22" Margin="0,0,1,0" HorizontalAlignment="Right" CornerRadius="3" Opacity="0"
+                                IsHitTestVisible="False" Background="{DynamicResource FrostNova.Brush.Text}"/>
+                        <Path x:Name="chevron" HorizontalAlignment="Right" Margin="0,0,8,0" IsHitTestVisible="False" Style="{StaticResource commonChevronDownStyle}"/>
+                    </Grid>
+                    <ControlTemplate.Triggers>
+                        <Trigger SourceName="button" Property="IsMouseOver" Value="True">
+                            <Setter TargetName="overlay" Property="Opacity" Value="0.1"/>
+                        </Trigger>
+                        <!-- 押しても編集に入れないセルでは薄くする -->
+                        <DataTrigger Binding="{Binding IsReadOnly, RelativeSource={RelativeSource AncestorType={x:Type DataGridCell}}}" Value="True">
+                            <Setter TargetName="chevron" Property="Opacity" Value="0.4"/>
+                            <Setter TargetName="overlay" Property="Visibility" Value="Collapsed"/>
+                        </DataTrigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+</ResourceDictionary>

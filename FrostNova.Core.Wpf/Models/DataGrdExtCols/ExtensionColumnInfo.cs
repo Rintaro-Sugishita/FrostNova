@@ -24,6 +24,9 @@ public class ExtensionColumnInfo
     // ボタン列用のコマンド
     public ICommand? Command { get; set; }
 
+    /// <summary>textButton 列のボタンに出す文字</summary>
+    public string ButtonContent { get; set; } = "…";
+
     // コマンドに渡す固定パラメーター（必要であれば）
     public object? CommandParameter { get; set; }
     public List<ComboBoxOption> Options { get; set; } = new();

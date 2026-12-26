@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
                     xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls">
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
@@ -67,7 +68,7 @@
                                         </ItemsControl.ItemTemplate>
                                     </ItemsControl>
                                 </ScrollViewer>
-                                <TextBlock x:Name="placeholder" Margin="7,0,2,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                                <TextBlock x:Name="placeholder" Margin="6,0,2,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                            Text="{TemplateBinding Placeholder}" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource FrostNova.Brush.PlaceholderText}"/>
                             </Grid>
@@ -111,6 +112,20 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <!-- 表のセルでは文字の高さに合わせる。置くだけで行が高くならないようにするため -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="att:DataGridEx.IsInCell" Value="True"/>
+                                <Condition Property="BorderThickness" Value="0"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="PART_Items" Property="MinHeight" Value="0"/>
+                            <Setter TargetName="PART_Button" Property="MinHeight" Value="0"/>
+                            <Setter TargetName="PART_Button" Property="Margin" Value="1,0"/>
+                        </MultiTrigger>
+                        <!-- 枠なしは表のセルに置くとき。文字の左位置を文字の列と揃える -->
+                        <Trigger Property="BorderThickness" Value="0">
+                            <Setter TargetName="placeholder" Property="Margin" Value="2,0,2,0"/>
+                        </Trigger>
                         <Trigger Property="HasSelection" Value="True">
                             <Setter TargetName="placeholder" Property="Visibility" Value="Collapsed"/>
                         </Trigger>
