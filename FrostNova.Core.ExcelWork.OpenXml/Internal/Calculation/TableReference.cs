@@ -9,10 +9,10 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
         private static IEnumerable<(SheetContext sheet, S.Table table)> Tables(WorkbookContext book)
             => book.Sheets.SelectMany(s => s.Part.TableDefinitionParts.Select(p => (s, p.Table!)));
 
-        public static CellRange? TryResolve(WorkbookContext book, string name, Scope scope)
+        public static object? TryResolve(WorkbookContext book, string name, Scope scope)
             => Tables(book).Any(t => string.Equals(t.table.DisplayName?.Value, name, StringComparison.OrdinalIgnoreCase)) ? Resolve(book, new TableNode(name, ""), scope) : null;
 
-        public static CellRange Resolve(WorkbookContext book, TableNode node, Scope scope)
+        public static object Resolve(WorkbookContext book, TableNode node, Scope scope)
         {
             var (sheet, table) = Tables(book).FirstOrDefault(t => node.Table != null
                 ? string.Equals(t.table.DisplayName?.Value, node.Table, StringComparison.OrdinalIgnoreCase)
@@ -27,20 +27,23 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
             // Either one bare item, or a list of bracketed ones; two columns joined by ":" form a span.
             var specifier = node.Specifier.Trim();
             var items = specifier.StartsWith('[') ? Regex.Matches(specifier, @"\[((?:[^\[\]']|'.)*)\]").Select(m => m.Groups[1].Value).ToList()
-                : specifier.StartsWith('@') ? ["#This Row", .. specifier.Length > 1 ? new[] { specifier[1..].Trim('[', ']') } : []]
                 : specifier == "" ? [] : [specifier];
 
             CellArea? rows = null;
             var picked = new List<int>();
             foreach (var item in items)
             {
-                CellArea? part = item.ToUpperInvariant() switch
+                string kind = item.ToUpperInvariant();
+                // Outside the data rows there is no "this row".
+                if (kind == "#THIS ROW" && !(scope.Sheet == sheet && scope.Row >= data.Row1 && scope.Row <= data.Row2)) return ExcelError.Value;
+                if (kind == "#HEADERS" && header == 0 || kind == "#TOTALS" && totals == 0) return ExcelError.Ref;
+                CellArea? part = kind switch
                 {
                     "#ALL" => area,
                     "#DATA" => data,
-                    "#HEADERS" when header > 0 => area with { Row2 = area.Row1 },
-                    "#TOTALS" when totals > 0 => area with { Row1 = area.Row2 },
-                    "#THIS ROW" when scope.Sheet == sheet && scope.Row >= data.Row1 && scope.Row <= data.Row2 => area with { Row1 = scope.Row, Row2 = scope.Row },
+                    "#HEADERS" => area with { Row2 = area.Row1 },
+                    "#TOTALS" => area with { Row1 = area.Row2 },
+                    "#THIS ROW" => area with { Row1 = scope.Row, Row2 = scope.Row },
                     _ => null,
                 };
                 if (part is { } p)

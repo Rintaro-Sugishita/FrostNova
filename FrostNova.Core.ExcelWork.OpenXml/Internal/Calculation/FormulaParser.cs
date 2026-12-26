@@ -9,18 +9,21 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
     /// <summary>An Excel error such as #N/A, which is an ordinary value in formulas.</summary>
     internal sealed record ExcelError(string Code)
     {
-        public static readonly ExcelError Value = new("#VALUE!"), Div0 = new("#DIV/0!"), Ref = new("#REF!"), NA = new("#N/A"), Num = new("#NUM!"), Name = new("#NAME?");
+        public static readonly ExcelError Value = new("#VALUE!"), Div0 = new("#DIV/0!"), Ref = new("#REF!"), NA = new("#N/A"), Num = new("#NUM!"), Name = new("#NAME?"), Spill = new("#SPILL!"), Calc = new("#CALC!");
         public override string ToString() => Code;
     }
 
     internal abstract record Node;
     internal sealed record ConstantNode(object? Value) : Node;
     internal sealed record ReferenceNode(string? Sheet, CellArea Area) : Node;
+    /// <summary>The same cells on all sheets from one to another, like Jan:Dec!B2.</summary>
+    internal sealed record SheetSpanNode(string First, string Last, CellArea Area) : Node;
     internal sealed record NameNode(string? Sheet, string Name) : Node;
     internal sealed record TableNode(string? Table, string Specifier) : Node;
     internal sealed record CallNode(string Function, IReadOnlyList<Node> Arguments) : Node;
     internal sealed record UnaryNode(char Operator, Node Operand) : Node;
-    internal sealed record BinaryNode(string Operator, Node Left, Node Right) : Node;
+    /// <param name="IsLast">True for the last operation of the formula, where Excel cleans up rounding remainders.</param>
+    internal sealed record BinaryNode(string Operator, Node Left, Node Right, bool IsLast = false) : Node;
     internal sealed record ArrayNode(object?[,] Values) : Node;
 
     /// <summary>Parses the storage form of a formula (English function names, comma separators).</summary>
@@ -28,6 +31,8 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
     {
         private readonly string _f;
         private int _i;
+        // The content of the last parentheses closed.
+        private Node? _group;
 
         private FormulaParser(string formula) => _f = formula;
 
@@ -36,7 +41,39 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
             var parser = new FormulaParser(formula);
             var node = parser.Comparison();
             parser.Skip();
-            return parser._i == formula.Length ? node : throw parser.Unsupported();
+            if (parser._i != formula.Length) throw parser.Unsupported();
+            // An operation inside parentheses does not count as the last one.
+            return node is BinaryNode operation && !ReferenceEquals(node, parser._group) ? operation with { IsLast = true } : node;
+        }
+
+        /// <summary>The names that LET defines anywhere in a formula, without their storage prefix.</summary>
+        public static IReadOnlyCollection<string> LocalNames(string formula)
+        {
+            if (!formula.Contains("LET", StringComparison.OrdinalIgnoreCase)) return [];
+            Node root;
+            try { root = Parse(formula); }
+            catch (UnsupportedFormulaException) { return []; }
+            var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            void Visit(Node node)
+            {
+                switch (node)
+                {
+                    case CallNode call:
+                        if (call.Function == "LET")
+                        {
+                            for (int i = 0; i + 1 < call.Arguments.Count; i += 2)
+                            {
+                                if (call.Arguments[i] is NameNode { Sheet: null } name && !name.Name.StartsWith("_xlpm.", StringComparison.OrdinalIgnoreCase)) names.Add(name.Name);
+                            }
+                        }
+                        foreach (var argument in call.Arguments) Visit(argument);
+                        break;
+                    case UnaryNode unary: Visit(unary.Operand); break;
+                    case BinaryNode binary: Visit(binary.Left); Visit(binary.Right); break;
+                }
+            }
+            Visit(root);
+            return names;
         }
 
         private UnsupportedFormulaException Unsupported() => new($"Cannot interpret the formula at position {_i + 1}: {_f}");
@@ -124,6 +161,7 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
                 _i++;
                 var inner = Comparison();
                 Expect(")");
+                _group = inner;
                 return inner;
             }
             if (c == '[')
@@ -136,8 +174,9 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
             if (c == '\'')
             {
                 var sheet = Quoted('\'');
-                if (sheet.IndexOfAny(['[', ':']) >= 0) throw Unsupported();
+                if (sheet.Contains('[')) throw Unsupported();
                 Expect("!");
+                if (sheet.IndexOf(':') is > 0 and var colon) return SheetSpan(sheet[..colon], sheet[(colon + 1)..]);
                 return SheetReference(sheet);
             }
             if (char.IsAsciiDigit(c) || c == '.') return NumberOrRows();
@@ -178,9 +217,13 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
             if (_i < _f.Length && _f[_i] == ':')
             {
                 _i++;
-                Word();
-                // A following "!" would make this a span of sheets.
-                if (_i < _f.Length && _f[_i] == '!') throw Unsupported();
+                var second = Word();
+                if (_i < _f.Length && _f[_i] == '!')
+                {
+                    if (sheet != null) throw Unsupported();
+                    _i++;
+                    return SheetSpan(first, second);
+                }
                 if (!(_i < _f.Length && _f[_i] is '(' or '[') && FormulaRef.TryParse(_f.AsSpan(start, _i - start), out var range)) return new ReferenceNode(sheet, range.Area);
                 _i = afterFirst;
             }
@@ -192,6 +235,9 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
             _i = start;
             return null;
         }
+
+        private Node SheetSpan(string first, string last)
+            => first.Length > 0 && last.Length > 0 && Reference(first) is ReferenceNode cells ? new SheetSpanNode(first, last, cells.Area) : throw Unsupported();
 
         private Node NumberOrRows()
         {
@@ -220,7 +266,7 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
 
         private ExcelError Error()
         {
-            foreach (var code in new[] { "#VALUE!", "#DIV/0!", "#REF!", "#N/A", "#NUM!", "#NAME?", "#NULL!" }) if (Accept(code)) return new ExcelError(code);
+            foreach (var code in new[] { "#VALUE!", "#DIV/0!", "#REF!", "#N/A", "#NUM!", "#NAME?", "#NULL!", "#SPILL!", "#CALC!" }) if (Accept(code)) return new ExcelError(code);
             throw Unsupported();
         }
 

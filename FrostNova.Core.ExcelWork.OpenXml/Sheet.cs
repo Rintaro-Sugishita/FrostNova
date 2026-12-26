@@ -1,3 +1,6 @@
+using System.ComponentModel;
+using System.Globalization;
+using System.Reflection;
 using DocumentFormat.OpenXml.Packaging;
 using FrostNova.Core.ExcelWork.Internal;
 using S = DocumentFormat.OpenXml.Spreadsheet;
@@ -14,11 +17,20 @@ namespace FrostNova.Core.ExcelWork
             _sheet = sheet;
         }
 
+        internal SheetContext Context => _sheet;
+
         /// <summary>The underlying part, for features this library does not wrap.</summary>
-        public WorksheetPart WorksheetPart => _sheet.Part;
+        public WorksheetPart WorksheetPart
+        {
+            get { _sheet.Book.Expose(); return _sheet.Part; }
+        }
 
         /// <summary>Re-read the cells after they were changed through <see cref="WorksheetPart"/>.</summary>
-        public void Refresh() => _sheet.Invalidate();
+        public void Refresh()
+        {
+            _sheet.Invalidate();
+            _sheet.Book.Touch();
+        }
 
         /// <summary>The sheet name. Renaming also updates formulas, names and charts that refer to the sheet.</summary>
         public string Name
@@ -59,10 +71,61 @@ namespace FrostNova.Core.ExcelWork
         }
 
         /// <summary>
+        /// The rows that hold a value, one after the other. In a file that was just opened they are read directly from it, so
+        /// even a million rows need little memory. Formulas give their stored results. Do not change the sheet meanwhile.
+        /// </summary>
+        public IEnumerable<SheetRow> ReadRows(int fromRow = 1)
+        {
+            if (fromRow < 1) throw new ArgumentOutOfRangeException(nameof(fromRow), fromRow, "Rows are counted from 1.");
+            return _sheet.ReadRows(fromRow);
+        }
+
+        /// <summary>
+        /// The rows below a header as objects. A column belongs to the property whose [DisplayName] or name its header shows;
+        /// other columns and properties are left out. Blank cells give null or the default value. A value that does not
+        /// fit its property throws <see cref="FormatException"/>. Memory use is as with <see cref="ReadRows(int)"/>.
+        /// </summary>
+        public IEnumerable<T> ReadRows<T>(int headerRow = 1) where T : new()
+        {
+            var rows = ReadRows(headerRow);
+            var properties = PropertiesOf(typeof(T)).Where(p => p.CanWrite).ToList();
+            return Read();
+
+            IEnumerable<T> Read()
+            {
+                List<(int column, PropertyInfo property)>? columns = null;
+                foreach (var row in rows)
+                {
+                    if (columns == null)
+                    {
+                        var headers = row.Index == headerRow ? row.ToArray().Select(v => Convert.ToString(v, CultureInfo.CurrentCulture)?.Trim()).ToList() : [];
+                        columns = properties.Select(p => (headers.FindIndex(h => string.Equals(h, HeaderOf(p).Trim(), StringComparison.OrdinalIgnoreCase)) + 1, p)).Where(c => c.Item1 > 0).ToList();
+                        if (columns.Count == 0) throw new InvalidOperationException($"No header in row {headerRow} of sheet '{Name}' fits a property of {typeof(T).Name}.");
+                        continue;
+                    }
+                    object item = new T();
+                    foreach (var (column, property) in columns)
+                    {
+                        if (row[column] is not { } value || value is "") continue;
+                        property.SetValue(item, row.Convert(column, property.PropertyType)
+                            ?? throw new FormatException($"{Name}!{ExcelFunctions.GetColumnName(column)}{row.Index}: '{value}' does not fit {property.Name} ({(Nullable.GetUnderlyingType(property.PropertyType) ?? property.PropertyType).Name})."));
+                    }
+                    yield return (T)item;
+                }
+            }
+        }
+
+        /// <summary>The properties that stand for columns.</summary>
+        internal static IEnumerable<PropertyInfo> PropertiesOf(Type type)
+            => type.GetProperties(BindingFlags.Public | BindingFlags.Instance).Where(p => p.GetIndexParameters().Length == 0 && p.GetCustomAttribute<BrowsableAttribute>()?.Browsable != false);
+
+        internal static string HeaderOf(PropertyInfo property) => property.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName ?? property.Name;
+
+        /// <summary>
         /// The value of a cell. For a formula this is the last stored result; after edits call
         /// <see cref="ExcelOperator.Calculate"/> to update it. Null when there is no result.
         /// </summary>
-        public object? GetValue(int row, int column) => _sheet.GetValue(row, column);
+        public object? GetValue(int row, int column) => _sheet.Current(row, column).GetValue(row, column);
 
         public object? GetValue(int row, string columnText)
             => GetValue(row, ExcelFunctions.GetColumnIndex(columnText));
@@ -73,8 +136,13 @@ namespace FrostNova.Core.ExcelWork
             return GetValue(r, c);
         }
 
-        public T? GetValue<T>(int row, int column)
-            => CellHelper.ConvertTo<T>(GetValue(row, column));
+        /// <summary>
+        /// The value of a cell as a given type, or default when it is blank or cannot be converted. Use a nullable type
+        /// such as <c>TimeSpan?</c> to tell blank cells apart. Dates and times can be read as <see cref="DateTime"/>,
+        /// <see cref="DateOnly"/>, <see cref="TimeOnly"/> (time of day), <see cref="TimeSpan"/> (duration, may exceed
+        /// 24 hours) or <see cref="double"/> (Excel's number of days), whatever the format of the cell is.
+        /// </summary>
+        public T? GetValue<T>(int row, int column) => _sheet.Current(row, column).GetValue<T>(row, column);
 
         public T? GetValue<T>(int row, string columnText)
             => GetValue<T>(row, ExcelFunctions.GetColumnIndex(columnText));
@@ -85,6 +153,11 @@ namespace FrostNova.Core.ExcelWork
             return GetValue<T>(r, c);
         }
 
+        /// <summary>
+        /// Set the value of a cell, keeping its format. <see cref="DateTime"/>, <see cref="DateOnly"/>,
+        /// <see cref="TimeOnly"/> and <see cref="TimeSpan"/> are stored as real Excel dates and times that formulas can
+        /// calculate with; only a cell without a number format gets a matching one ([h]:mm:ss for a TimeSpan).
+        /// </summary>
         public void SetValue(int row, int column, object? value) => _sheet.SetValue(row, column, value);
 
         public void SetValue(string address, object? value)
@@ -95,13 +168,24 @@ namespace FrostNova.Core.ExcelWork
 
         #endregion
 
+        #region print
+
+        /// <summary>Print area, titles, paper, margins, header, footer and page breaks.</summary>
+        public PageSetup PageSetup => new PageSetup(_sheet);
+
+        #endregion
+
         #region width and height
 
         public double GetColumnWidth(int column) => _sheet.ColumnWidth(column);
 
         public void SetColumnWidth(int column, double width) => _sheet.SetColumnWidth(column, width);
 
-        /// <summary>Estimate column widths from the text length (full-width characters count double).</summary>
+        /// <summary>
+        /// Fit all used columns to their contents, as Excel does on a double click on the column border: the text as
+        /// displayed, with its font, counts; merged cells do not, and wrapped text never widens a column. The widths are
+        /// estimates, because the fonts themselves are not available on every platform.
+        /// </summary>
         public void AutoFit()
         {
             if (_sheet.UsedArea() is { } used) AutoFit(used.Column1, used.Column2);
@@ -111,14 +195,26 @@ namespace FrostNova.Core.ExcelWork
 
         public void AutoFit(int fromColumn, int toColumn)
         {
-            var widths = new Dictionary<int, int>();
-            foreach (var (row, column, _) in _sheet.CellsIn(new CellArea(1, fromColumn, ExcelOperator.MAX_ROW_COUNT, toColumn)))
-            {
-                var text = _sheet.GetValue(row, column)?.ToString() ?? "";
-                int length = text.Split('\n').Max(line => line.Sum(c => c < 0x1100 || c is >= '\uFF61' and <= '\uFF9F' ? 1 : 2));
-                if (length > 0) widths[column] = Math.Max(length, widths.GetValueOrDefault(column));
-            }
-            foreach (var (column, length) in widths) _sheet.SetColumnWidth(column, Math.Min(length + 2, 255));
+            _sheet.Book.CalculateIfNeeded();
+            new SizeEstimator(_sheet).FitColumns(fromColumn, toColumn);
+        }
+
+        /// <summary>
+        /// Fit the height of all used rows to their contents: font size, line breaks and text wrapped at the current
+        /// column widths, so set or fit the columns first. Cells merged across columns count too, which Excel itself
+        /// does not support; cells merged across rows do not. The heights are estimates.
+        /// </summary>
+        public void AutoFitRow()
+        {
+            if (_sheet.UsedArea() is { } used) AutoFitRow(used.Row1, used.Row2);
+        }
+
+        public void AutoFitRow(int row) => AutoFitRow(row, row);
+
+        public void AutoFitRow(int fromRow, int toRow)
+        {
+            _sheet.Book.CalculateIfNeeded();
+            new SizeEstimator(_sheet).FitRows(fromRow, toRow);
         }
 
         /// <summary>Row height in points.</summary>

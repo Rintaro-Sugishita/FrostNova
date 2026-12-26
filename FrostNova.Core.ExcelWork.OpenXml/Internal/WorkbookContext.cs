@@ -14,6 +14,10 @@ namespace FrostNova.Core.ExcelWork.Internal
     {
         private readonly MemoryStream _stream;
         private readonly Package _package;
+
+        /// <summary>Whether the file had signatures when it was opened. They are not saved again.</summary>
+        public bool WasSigned => _package.GetRelationshipsByType(Signing.PackageSignature.OriginRelation).Any();
+
         private readonly List<SheetContext> _sheets = new();
         private StyleStore? _styles;
         private SharedStringStore? _strings;
@@ -23,14 +27,25 @@ namespace FrostNova.Core.ExcelWork.Internal
         public WorkbookPart Part => Document.WorkbookPart!;
         public S.Workbook Xml => Part.Workbook!;
 
+        private bool _outdated;
+        private bool _calculated;
+        private bool _exposed;
+        private bool _locationUsed;
+
         /// <summary>Set when formulas were added, removed or moved, which outdates the calculation chain.</summary>
         public bool FormulasChanged { get; set; }
 
-        /// <summary>True when Excel is to recalculate the workbook when it opens the saved file.</summary>
-        public bool Recalculate { get; set; } = true;
+        public CalculationMode Mode { get; set; }
+
+        /// <summary>Whether this library calculates, and so stores results in the file.</summary>
+        private bool Recalculate => Mode is CalculationMode.OnSave or CalculationMode.Always;
+
+        // Holds what was calculated since the last change, when results are always to be current.
+        private Calculation.Calculator? _live;
 
         private WorkbookContext(byte[] content)
         {
+            _content = content;
             _stream = new MemoryStream();
             _stream.Write(content);
             _stream.Position = 0;
@@ -42,11 +57,17 @@ namespace FrostNova.Core.ExcelWork.Internal
             }
         }
 
-        public static WorkbookContext Load(string path)
+        private SpillStore? _spills;
+
+        /// <summary>What formulas with results of variable size have filled.</summary>
+        public SpillStore Spills => _spills ??= new SpillStore(this);
+
+        public static WorkbookContext Load(string path, string? password = null) => Load(File.ReadAllBytes(path), password, Path.GetFullPath(path));
+
+        public static WorkbookContext Load(byte[] content, string? password, string? location)
         {
-            var content = File.ReadAllBytes(path);
-            if (PackageEncryption.IsCompoundFile(content)) throw new NotSupportedException("Password-protected files and the old .xls format cannot be opened.");
-            return new WorkbookContext(content);
+            if (PackageEncryption.IsCompoundFile(content)) content = PackageEncryption.Decrypt(content, password ?? "");
+            return new WorkbookContext(content) { Location = location };
         }
 
         public static WorkbookContext Create()
@@ -55,8 +76,21 @@ namespace FrostNova.Core.ExcelWork.Internal
             using (var document = SpreadsheetDocument.Create(stream, SpreadsheetDocumentType.Workbook))
             {
                 document.AddWorkbookPart().Workbook = new S.Workbook(new S.Sheets());
+                AddTheme(document.WorkbookPart!);
+                _ = new StyleStore(document.WorkbookPart!);
             }
             return new WorkbookContext(stream.ToArray());
+        }
+
+        /// <summary>
+        /// Drawings refer to the colors and fonts of the theme. Excel has a theme of its own when the file has none, but
+        /// other programs draw nothing then.
+        /// </summary>
+        public static void AddTheme(WorkbookPart workbook)
+        {
+            if (workbook.ThemePart != null) return;
+            using var theme = typeof(WorkbookContext).Assembly.GetManifestResourceStream("FrostNova.Theme.xml")!;
+            workbook.AddNewPart<ThemePart>().FeedData(theme);
         }
 
         public StyleStore Styles => _styles ??= new StyleStore(Part);
@@ -65,7 +99,51 @@ namespace FrostNova.Core.ExcelWork.Internal
         public bool Uses1904 => Xml.WorkbookProperties?.Date1904?.Value == true;
 
         /// <summary>Record that cell content changed, so cached formula results can no longer be trusted.</summary>
-        public void Touch() => _touched = true;
+        public void Touch()
+        {
+            _ = Spills.Cells;
+            _touched = _outdated = true;
+            _live = null;
+        }
+
+        /// <summary>The user has access to the file's parts, whose changes go unnoticed.</summary>
+        public void Expose()
+        {
+            foreach (var sheet in _sheets) sheet.ExpandAll();
+            _exposed = true;
+        }
+
+        // The file as it was opened, to read parts from that nobody has changed.
+        private readonly byte[] _content;
+        private List<string>? _texts;
+
+        /// <summary>The rows of a sheet that nobody has touched since the file was opened, read directly from the file.</summary>
+        public IEnumerable<SheetRow>? RowsInFile(SheetContext sheet, int fromRow)
+        {
+            if (sheet.Part.IsRootElementLoaded || sheet.Blocks.Count > 0) return null;
+            var texts = _texts;
+            if (texts == null)
+            {
+                if (Part.SharedStringTablePart is not { } part) texts = [];
+                else if (_strings != null || part.IsRootElementLoaded) return null;
+                else texts = SheetReader.Texts(Open(part));
+                _texts = texts;
+            }
+            return Read();
+
+            IEnumerable<SheetRow> Read()
+            {
+                using var stream = Open(sheet.Part);
+                foreach (var row in SheetReader.Rows(stream, texts, this, fromRow)) yield return row;
+            }
+
+            Stream Open(OpenXmlPart part)
+            {
+                // The package would first unpack all of it into memory.
+                if (!_exposed && new System.IO.Compression.ZipArchive(new MemoryStream(_content, false)).GetEntry(part.Uri.OriginalString.TrimStart('/')) is { } entry) return entry.Open();
+                return part.GetStream(FileMode.Open, FileAccess.Read);
+            }
+        }
 
         public SheetContext? Find(string name)
             => _sheets.FirstOrDefault(s => string.Equals(s.Name, name, StringComparison.OrdinalIgnoreCase));
@@ -74,7 +152,68 @@ namespace FrostNova.Core.ExcelWork.Internal
         public IReadOnlyList<UncalculatedCell> Uncalculated { get; private set; } = [];
 
         /// <summary>Calculate all formulas and store their results.</summary>
-        public void Calculate() => Uncalculated = Calculation.Calculator.Run(this);
+        public void Calculate()
+        {
+            foreach (var sheet in _sheets) sheet.SyncTableHeaders();
+            Spills.Errors.Clear();
+            Uncalculated = Calculation.Calculator.Run(this);
+            _live = null;
+            _outdated = false;
+            _calculated = true;
+        }
+
+        /// <summary>
+        /// What CELL("filename") shows: folder, file and sheet, or null when not known. The answer is that of the file
+        /// opened or last saved; saving elsewhere calculates again.
+        /// </summary>
+        public string? LocationOf(SheetContext sheet)
+        {
+            _locationUsed = true;
+            if (Location == null || _sheets.Count == 1 && string.Equals(sheet.Name, Path.GetFileNameWithoutExtension(Location), StringComparison.OrdinalIgnoreCase)) return null;
+            var folder = Path.GetDirectoryName(Location)!;
+            return (Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar) + $"[{Path.GetFileName(Location)}]{sheet.Name}";
+        }
+
+        /// <summary>The full path of the file.</summary>
+        public string? Location { get; private set; }
+
+        /// <summary>The names of all tables.</summary>
+        public IEnumerable<string> TableNames() => Sheets.SelectMany(s => s.Part.TableDefinitionParts).Select(p => p.Table?.DisplayName?.Value).OfType<string>();
+
+        /// <summary>Bring the result of one cell up to date, if the user wants results to be always current.</summary>
+        public void Update(SheetContext sheet, int row, int column)
+        {
+            if (Mode != CalculationMode.Always || !_outdated) return;
+            if (_live == null)
+            {
+                foreach (var s in _sheets) s.SyncTableHeaders();
+                _live = Calculation.Calculator.StartCurrent(this);
+            }
+            _live.Update(sheet, row, column);
+        }
+
+        /// <summary>Remove all results, for Excel to calculate them.</summary>
+        private void ClearResults()
+        {
+            foreach (var sheet in _sheets)
+            {
+                Spills.WithdrawAll(sheet);
+                foreach (var (_, _, cell) in sheet.StoredCells(SheetContext.Everything))
+                {
+                    if (cell.CellFormula == null) continue;
+                    cell.CellValue = null;
+                    cell.DataType = null;
+                }
+            }
+            Uncalculated = [];
+            (Xml.CalculationProperties ??= new S.CalculationProperties()).FullCalculationOnLoad = true;
+        }
+
+        /// <summary>Bring formula results up to date after edits, unless the user turned that off.</summary>
+        public void CalculateIfNeeded()
+        {
+            if (_outdated && Recalculate) Calculate();
+        }
 
         #region save
 
@@ -82,43 +221,74 @@ namespace FrostNova.Core.ExcelWork.Internal
         {
             // Check before anything is written, so that an unusable name cannot damage an existing file.
             var mainType = MainContentType(path);
+            File.WriteAllBytes(path, Content(Path.GetFullPath(path), mainType, password));
+        }
 
-            foreach (var sheet in _sheets) sheet.PrepareSave();
-            if (_touched && Recalculate)
+        /// <summary>The file in memory, for a workbook that is not saved to a path.</summary>
+        public byte[] Content(string? password) => Content(Location, MainContentType(Location ?? ""), password);
+
+        private byte[] Content(string? location, string mainType, string? password)
+        {
+            foreach (var sheet in _sheets)
             {
-                Calculate();
+                sheet.PrepareSave();
+                sheet.Anchors.Settle();
+            }
+            if (Location != location)
+            {
+                Location = location;
+                _outdated |= _locationUsed;
+            }
+            // Results that are already up to date are not calculated again.
+            if (_touched && Recalculate && (_outdated || _exposed)) Calculate();
+            if (_touched && Mode == CalculationMode.OnOpen && (_outdated || _exposed)) ClearResults();
+            else if (_touched && Mode != CalculationMode.Never && _calculated)
+            {
                 var calculation = Xml.CalculationProperties ??= new S.CalculationProperties();
                 // With every result in place Excel has nothing to recalculate, and so nothing to ask about on closing.
-                calculation.FullCalculationOnLoad = Uncalculated.Count > 0 ? true : null;
+                calculation.FullCalculationOnLoad = Uncalculated.Count > 0 || Spills.Errors.Count > 0 ? true : null;
                 // Excel also recalculates files marked as calculated by an older version than itself.
                 if (Uncalculated.Count == 0 && (calculation.CalculationId?.Value ?? 0) < 191029) calculation.CalculationId = 191029;
             }
+            // After the calculation, as controls show the values of their cells.
+            foreach (var sheet in _sheets) sheet.FormControls.Sync();
             if (FormulasChanged && Part.CalculationChainPart is { } chain) Part.DeletePart(chain);
-            Document.Save();
+            var unmark = _sheets.Select(s => s.MarkBlocks()).ToList();
+            try
+            {
+                Document.Save();
+            }
+            finally
+            {
+                unmark.ForEach(u => u());
+            }
+            _package.Flush();
+            var large = _sheets.Where(s => s.Blocks.Count > 0).ToDictionary(s => s.Part.Uri);
 
             // The open package is only complete once disposed, so copy it part by part instead.
             using var output = new MemoryStream();
-            using (var target = Package.Open(output, FileMode.Create, FileAccess.ReadWrite))
+            using (var target = Package.Open(output, FileMode.Create, FileAccess.Write))
             {
-                CopyRelationships(_package.GetRelationships(), target.CreateRelationship);
+                // Signatures end with any change, and Excel would warn of them.
+                CopyRelationships(_package.GetRelationships().Where(r => r.RelationshipType != Signing.PackageSignature.OriginRelation), target.CreateRelationship);
                 foreach (var part in _package.GetParts())
                 {
-                    if (part.ContentType == "application/vnd.openxmlformats-package.relationships+xml") continue;
+                    if (part.ContentType == "application/vnd.openxmlformats-package.relationships+xml" || Signing.PackageSignature.IsPart(part.ContentType)) continue;
                     var type = part.Uri == Part.Uri ? mainType : part.ContentType;
                     var copy = target.CreatePart(part.Uri, type, CompressionOption.Normal);
                     using (var from = part.GetStream(FileMode.Open, FileAccess.Read))
                     using (var to = copy.GetStream(FileMode.Create, FileAccess.Write))
                     {
-                        from.CopyTo(to);
+                        if (large.TryGetValue(part.Uri, out var sheet)) sheet.WriteWithBlocks(from, to); else from.CopyTo(to);
                     }
                     CopyRelationships(part.GetRelationships(), copy.CreateRelationship);
                 }
             }
             var content = output.ToArray();
-            File.WriteAllBytes(path, string.IsNullOrEmpty(password) ? content : PackageEncryption.Encrypt(content, password));
+            return string.IsNullOrEmpty(password) ? content : PackageEncryption.Encrypt(content, password);
         }
 
-        private static void CopyRelationships(PackageRelationshipCollection source, Func<Uri, TargetMode, string, string, PackageRelationship> create)
+        private static void CopyRelationships(IEnumerable<PackageRelationship> source, Func<Uri, TargetMode, string, string, PackageRelationship> create)
         {
             foreach (var r in source) create(r.TargetUri, r.TargetMode, r.RelationshipType, r.Id);
         }
@@ -169,7 +339,12 @@ namespace FrostNova.Core.ExcelWork.Internal
         {
             CheckName(name);
             var part = Part.AddNewPart<WorksheetPart>();
-            part.Worksheet = new S.Worksheet(new S.SheetData());
+            // Excel on a screen with 200 % shows rows at half their height when the view is missing.
+            part.Worksheet = new S.Worksheet(new S.SheetViews(new S.SheetView { WorkbookViewId = 0 }), new S.SheetData());
+            // Without a height for empty rows each program would choose its own.
+            var format = _sheets.FirstOrDefault()?.Xml.SheetFormatProperties;
+            if (format != null) part.Worksheet.SheetFormatProperties = new S.SheetFormatProperties { DefaultRowHeight = format.DefaultRowHeight, DefaultColumnWidth = format.DefaultColumnWidth, BaseColumnWidth = format.BaseColumnWidth };
+            else if (_sheets.Count == 0) part.Worksheet.SheetFormatProperties = new S.SheetFormatProperties { DefaultRowHeight = 15 };
             return Register(part, name);
         }
 
@@ -184,13 +359,142 @@ namespace FrostNova.Core.ExcelWork.Internal
             return sheet;
         }
 
-        public SheetContext CopySheet(SheetContext source, string name)
+        /// <summary>Copy sheets together: what refers from one of them to another does so among the copies as well.</summary>
+        public List<SheetContext> CopySheets(IReadOnlyList<SheetContext> sources, IReadOnlyList<string> names)
+        {
+            foreach (var name in names) CheckName(name);
+            foreach (var source in sources)
+            {
+                source.Anchors.Settle();
+                if (source.Part.PivotTableParts.Any() || source.Part.GetPartsOfType<SlicersPart>().Any())
+                {
+                    throw new NotSupportedException($"Sheet '{source.Name}' contains a pivot table or slicer and cannot be copied.");
+                }
+            }
+            var copies = sources.Select((s, i) => CopyParts(s, names[i])).ToList();
+            var renamed = sources.Select((s, i) => (s.Name, names[i])).ToDictionary(p => p.Name, p => p.Item2, StringComparer.OrdinalIgnoreCase);
+            var tables = UniquifyTables(copies);
+            string Follow(string formula) => RenameTables(FormulaRewriter.RenameSheets(formula, renamed, bothEnds: true), tables);
+
+            foreach (var copy in copies)
+            {
+                foreach (var (_, _, cell) in copy.StoredCells(SheetContext.Everything))
+                {
+                    if (cell.CellFormula is not { Text.Length: > 0 } formula) continue;
+                    var text = Follow(formula.Text);
+                    if (text != formula.Text) formula.Text = text;
+                }
+                ModernChart.Resolve(this, copy);
+                RewriteSheetExtras(copy, Follow);
+                Spills.Include(copy);
+            }
+
+            // Sheet-level names such as the print area belong to the sheet and are copied with it. A name for the whole
+            // workbook that refers to a copied sheet gets a sheet-level twin, so that the copies use their own data.
+            var defined = Xml.DefinedNames?.Elements<S.DefinedName>().ToList() ?? [];
+            for (int i = 0; i < copies.Count; i++)
+            {
+                int from = PositionOf(sources[i]), to = PositionOf(copies[i]);
+                var own = defined.Where(d => d.LocalSheetId?.Value == from).ToList();
+                var shared = defined.Where(d => d.LocalSheetId == null && d.Function?.Value != true && d.Name?.Value?.StartsWith("_xlchart.", StringComparison.Ordinal) != true && Follow(d.Text) != d.Text
+                    && !own.Any(o => string.Equals(o.Name?.Value, d.Name?.Value, StringComparison.OrdinalIgnoreCase)));
+                foreach (var name in own.Concat(shared).ToList())
+                {
+                    var clone = (S.DefinedName)name.CloneNode(true);
+                    clone.LocalSheetId = (uint)to;
+                    clone.Text = Follow(name.Text);
+                    Xml.DefinedNames!.AppendChild(clone);
+                }
+            }
+            FormulasChanged = true;
+            return copies;
+        }
+
+        /// <summary>
+        /// Copy a sheet of another workbook with its formats, texts, drawings and tables. Formulas and rules keep referring
+        /// to other sheets by name, if there are such sheets here; otherwise the formulas are replaced by their results.
+        /// </summary>
+        public SheetContext Import(SheetContext source, string name)
         {
             CheckName(name);
-            if (source.Part.PivotTableParts.Any() || source.Part.GetPartsOfType<SlicersPart>().Any())
+            if (source.Part.PivotTableParts.Any() || source.Part.GetPartsOfType<SlicersPart>().Any()) throw new NotSupportedException($"Sheet '{source.Name}' contains a pivot table or slicer and cannot be copied.");
+            // The formats of this workbook have other numbers.
+            source.ExpandAll();
+            source.Unshare();
+            if (source.Book.Mode != CalculationMode.Never) source.Book.CalculateIfNeeded();
+            source.FormControls.Sync();
+            foreach (var p in Reachable(source.Part)) if (p.IsRootElementLoaded) p.RootElement!.Save();
+            var copy = Register(Part.AddPart(source.Part), name);
+            copy.FormControls.Renew();
+            Signing.SignatureLineStore.Renew(copy);
+            ThreadStore.Renew(copy, source.Book);
+            foreach (var view in copy.Xml.Descendants<S.SheetView>()) view.TabSelected = null;
+
+            var styles = new Dictionary<uint, uint>();
+            // The default format differs too when the workbooks use different fonts.
+            uint Style(uint index) => styles.TryGetValue(index, out uint known) ? known : styles[index] = Styles.Import(source.Book.Styles, index);
+            foreach (var row in copy.Data.Elements<S.Row>()) if (row.StyleIndex?.Value is { } style) row.StyleIndex = Style(style);
+            foreach (var column in copy.Xml.Descendants<S.Column>()) if (column.Style?.Value is { } style) column.Style = Style(style);
+            foreach (var rule in copy.Xml.Descendants<S.ConditionalFormattingRule>())
             {
-                throw new NotSupportedException($"Sheet '{source.Name}' contains a pivot table or slicer and cannot be copied.");
+                if (rule.FormatId?.Value is { } id && source.Book.Styles.DifferentialAt(id) is { } format) rule.FormatId = Styles.AddDifferential((S.DifferentialFormat)format.CloneNode(true));
             }
+
+            var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [source.Name] = name };
+            var tables = UniquifyTables([copy]);
+            string Follow(string formula) => RenameTables(FormulaRewriter.RenameSheets(formula, renamed, bothEnds: true), tables);
+            var foreign = source.Book.TableNames().Except(source.Part.TableDefinitionParts.Select(p => p.Table!.DisplayName?.Value ?? "")).ToList();
+            var names = (source.Book.Xml.DefinedNames?.Elements<S.DefinedName>() ?? []).Where(d => d.Name?.Value?.StartsWith("_xlnm.", StringComparison.Ordinal) == false).ToList();
+            bool Resolves(string formula)
+            {
+                bool result = true;
+                FormulaRewriter.Rewrite(formula, (sheet, reference) =>
+                {
+                    if (sheet != null && Find(sheet) == null) result = false;
+                    return (sheet, reference);
+                });
+                var plain = System.Text.RegularExpressions.Regex.Replace(formula, "\"[^\"]*\"", "");
+                bool Uses(string word) => System.Text.RegularExpressions.Regex.IsMatch(plain, $@"(?<![\p{{L}}\p{{N}}_.\\]){System.Text.RegularExpressions.Regex.Escape(word)}(?![\p{{L}}\p{{N}}_.\\(])", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+                return result && !foreign.Any(Uses) && !names.Any(n => Uses(n.Name!.Value!));
+            }
+            foreach (var (row, column, cell) in copy.CellsIn(SheetContext.Everything))
+            {
+                cell.StyleIndex = Style(copy.StyleOf(cell));
+                if (cell.DataType?.Value == S.CellValues.SharedString && int.TryParse(cell.CellValue?.Text, out int index) && source.Book.Strings.ItemAt(index) is { } item)
+                {
+                    int own = item.ChildElements.Count == 1 && item.Text != null ? Strings.Add(source.Book.Strings[index]) : Strings.Add((S.SharedStringItem)item.CloneNode(true));
+                    cell.CellValue = new S.CellValue(own.ToString(System.Globalization.CultureInfo.InvariantCulture));
+                }
+                // The marks of cells are listed in the workbook, too.
+                bool isDynamic = SpillStore.IsDynamic(cell);
+                (cell.CellMetaIndex, cell.ValueMetaIndex) = (null, null);
+                if (cell.CellFormula is not { Text.Length: > 0 } formula) continue;
+                var text = Follow(formula.Text);
+                if (Resolves(text))
+                {
+                    formula.Text = text;
+                    if (isDynamic) cell.CellMetaIndex = Spills.Index();
+                }
+                else cell.CellFormula = null;
+            }
+            Spills.Include(copy);
+            ModernChart.Resolve(source.Book, copy);
+            RewriteSheetExtras(copy, Follow);
+            int from = source.Book.PositionOf(source);
+            foreach (var own in source.Book.Xml.DefinedNames?.Elements<S.DefinedName>().Where(d => d.LocalSheetId?.Value == from).ToList() ?? [])
+            {
+                var clone = (S.DefinedName)own.CloneNode(true);
+                clone.LocalSheetId = (uint)PositionOf(copy);
+                clone.Text = Follow(own.Text);
+                (Xml.DefinedNames ??= new S.DefinedNames()).AppendChild(clone);
+            }
+            FormulasChanged = true;
+            return copy;
+        }
+
+        private SheetContext CopyParts(SheetContext source, string name)
+        {
+            source.FormControls.Sync();
             source.Part.Worksheet!.Save();
 
             // Adding a part to another document copies it with everything it refers to, so go there and back.
@@ -202,49 +506,61 @@ namespace FrostNova.Core.ExcelWork.Internal
             }
 
             var copy = Register(part, name);
+            copy.CopyBlocksFrom(source);
+            copy.FormControls.Renew();
+            Signing.SignatureLineStore.Renew(copy);
+            ThreadStore.Renew(copy);
             foreach (var view in copy.Xml.Descendants<S.SheetView>()) view.TabSelected = null;
-            UniquifyTables(copy);
-
-            // The copied charts and links should show the copy's own data.
-            var visitor = RenameVisitor(source.Name, name);
-            RewriteSheetExtras(copy, f => FormulaRewriter.Rewrite(f, visitor));
-
-            // Sheet-level names such as the print area belong to the sheet and are copied with it.
-            int from = PositionOf(source), to = PositionOf(copy);
-            foreach (var defined in Xml.DefinedNames?.Elements<S.DefinedName>().Where(d => d.LocalSheetId?.Value == from).ToList() ?? [])
-            {
-                var clone = (S.DefinedName)defined.CloneNode(true);
-                clone.LocalSheetId = (uint)to;
-                clone.Text = FormulaRewriter.Rewrite(defined.Text, visitor);
-                Xml.DefinedNames!.AppendChild(clone);
-            }
-            FormulasChanged = true;
             return copy;
         }
 
-        /// <summary>Table ids and names must be unique in the workbook.</summary>
-        private void UniquifyTables(SheetContext copy)
+        /// <summary>Table ids and names must be unique in the workbook. Returns the new names of the tables on the copies.</summary>
+        private Dictionary<string, string> UniquifyTables(List<SheetContext> copies)
         {
-            var others = _sheets.Where(s => s != copy).SelectMany(s => s.Part.TableDefinitionParts).Select(p => p.Table!).ToList();
+            var others = _sheets.Except(copies).SelectMany(s => s.Part.TableDefinitionParts).Select(p => p.Table!).ToList();
             uint id = others.Select(t => t.Id?.Value ?? 0).DefaultIfEmpty(0u).Max();
             var names = new HashSet<string>(others.Select(t => t.DisplayName?.Value ?? ""), StringComparer.OrdinalIgnoreCase);
-            foreach (var table in copy.Part.TableDefinitionParts.Select(p => p.Table!))
+            var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var table in copies.SelectMany(c => c.Part.TableDefinitionParts).Select(p => p.Table!))
             {
                 string original = table.DisplayName?.Value ?? "Table", name = original;
                 for (int n = 2; !names.Add(name); n++) name = $"{original}_{n}";
                 table.Id = ++id;
                 table.Name = table.DisplayName = name;
-                foreach (var (_, _, cell) in copy.CellsIn(SheetContext.Everything))
-                {
-                    if (cell.CellFormula is { Text.Length: > 0 } formula) formula.Text = RenameTable(formula.Text, original, name);
-                }
-                foreach (var formula in table.Descendants<OpenXmlLeafTextElement>()) formula.Text = RenameTable(formula.Text, original, name);
+                renamed[original] = name;
             }
+            return renamed;
         }
 
-        private static string RenameTable(string formula, string from, string to)
-            => Regex.Replace(formula, "\"(?:[^\"]|\"\")*\"|(?<![\\p{L}\\p{N}_.])" + Regex.Escape(from) + @"(?=\[)",
-                m => m.Value[0] == '"' ? m.Value : to, RegexOptions.IgnoreCase);
+        private static string RenameTables(string formula, Dictionary<string, string> names)
+            => names.Count == 0 ? formula : Regex.Replace(formula, "\"(?:[^\"]|\"\")*\"|'(?:[^']|'')*'|(?<![\\p{L}\\p{N}_.])(?<name>[\\p{L}_\\\\][\\p{L}\\p{N}_.\\\\]*)(?=\\[)",
+                m => m.Groups["name"].Success && names.TryGetValue(m.Value, out var name) ? name : m.Value);
+
+        /// <summary>The text of a name that belongs to a sheet, or null.</summary>
+        public string? LocalName(SheetContext sheet, string name) => FindLocalName(sheet, name)?.Text;
+
+        private S.DefinedName? FindLocalName(SheetContext sheet, string name)
+        {
+            int position = PositionOf(sheet);
+            return Xml.DefinedNames?.Elements<S.DefinedName>().FirstOrDefault(d => d.LocalSheetId?.Value == position && Same(d.Name?.Value, name));
+        }
+
+        /// <summary>Set or, with null, remove a name that belongs to a sheet.</summary>
+        public void SetLocalName(SheetContext sheet, string name, string? text) => SetName(sheet, name, text);
+
+        /// <summary>Set or remove a name of a sheet or, with null, of the workbook. False when there was none to remove.</summary>
+        public bool SetName(SheetContext? sheet, string name, string? text)
+        {
+            var known = sheet != null ? FindLocalName(sheet, name) : Xml.DefinedNames?.Elements<S.DefinedName>().FirstOrDefault(d => d.LocalSheetId == null && Same(d.Name?.Value, name));
+            if (text == null)
+            {
+                known?.Remove();
+                if (Xml.DefinedNames is { HasChildren: false } empty) empty.Remove();
+            }
+            else if (known != null) known.Text = text;
+            else (Xml.DefinedNames ??= new S.DefinedNames()).AppendChild(new S.DefinedName(text) { Name = name, LocalSheetId = sheet == null ? null : (uint)PositionOf(sheet) });
+            return known != null || text != null;
+        }
 
         public void RemoveSheet(SheetContext sheet)
         {
@@ -274,19 +590,37 @@ namespace FrostNova.Core.ExcelWork.Internal
             Touch();
         }
 
+        /// <summary>Move a sheet to a 0-based position among all sheets.</summary>
+        public void MoveSheet(SheetContext sheet, int position)
+        {
+            var before = Xml.Sheets!.Elements<S.Sheet>().ToList();
+            int from = PositionOf(sheet);
+            if (from == position) return;
+            sheet.Entry.Remove();
+            Xml.Sheets.InsertAt(sheet.Entry, position);
+            var after = Xml.Sheets.Elements<S.Sheet>().ToList();
+            _sheets.Sort((a, b) => after.IndexOf(a.Entry).CompareTo(after.IndexOf(b.Entry)));
+            uint Moved(uint old) => old < before.Count ? (uint)after.IndexOf(before[(int)old]) : old;
+            foreach (var name in Xml.DefinedNames?.Elements<S.DefinedName>() ?? []) if (name.LocalSheetId?.Value is { } id) name.LocalSheetId = Moved(id);
+            foreach (var view in Xml.Descendants<S.WorkbookView>())
+            {
+                view.ActiveTab = Moved(view.ActiveTab?.Value ?? 0);
+                view.FirstSheet = null;
+            }
+            // Spans such as Sheet1:Sheet3 now hold other sheets, and SHEET() gives another number.
+            Touch();
+        }
+
         public void RenameSheet(SheetContext sheet, string name)
         {
             CheckName(name, sheet.Entry);
             var old = sheet.Name;
             if (old == name) return;
             sheet.Entry.Name = name;
-            var visitor = RenameVisitor(old, name);
-            RewriteFormulas((_, f) => FormulaRewriter.Rewrite(f, visitor));
+            var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [old] = name };
+            RewriteFormulas((_, f) => FormulaRewriter.RenameSheets(f, renamed));
             foreach (var source in PivotSources().Where(s => Same(s.Sheet?.Value, old))) source.Sheet = name;
         }
-
-        private static FormulaRewriter.Visitor RenameVisitor(string from, string to)
-            => (sheet, reference) => (Same(sheet, from) ? to : sheet, reference);
 
         private static bool Same(string? a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
@@ -329,7 +663,7 @@ namespace FrostNova.Core.ExcelWork.Internal
             foreach (var sheet in _sheets)
             {
                 sheet.Unshare();
-                foreach (var (_, _, cell) in sheet.CellsIn(SheetContext.Everything))
+                foreach (var (_, _, cell) in sheet.StoredCells(SheetContext.Everything))
                 {
                     if (cell.CellFormula is not { Text.Length: > 0 } formula) continue;
                     var text = rewrite(sheet.Name, formula.Text);

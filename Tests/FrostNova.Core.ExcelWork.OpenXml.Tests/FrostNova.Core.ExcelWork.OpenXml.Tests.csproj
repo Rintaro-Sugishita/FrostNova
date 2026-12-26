@@ -15,6 +15,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.8.1" />
+    <PackageReference Include="System.Security.Cryptography.Xml" Version="10.0.16" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5">
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -29,6 +30,8 @@
   <ItemGroup>
     <Compile Include="..\FrostNova.Core.ExcelWork.ClosedXml.Tests\RangeTemplateReserveTests.cs" Link="Shared\RangeTemplateReserveTests.cs" />
     <None Include="Assets\template.xlsx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\progressive.jpg" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="Assets\excel-*results.tsv" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

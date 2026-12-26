@@ -144,6 +144,6 @@ public sealed class PreservationTests : IDisposable
         }
         TemplateFile.AssertValid(_file.Path);
         using var reopened = new ExcelOperator(_file.Path);
-        Assert.Equal(["sheet1", "second"], reopened.GetSheetNames());
+        Assert.Equal(["Sheet1", "second"], reopened.GetSheetNames());
     }
 }

@@ -194,4 +194,133 @@ public sealed class DrawingTests : IDisposable
         Assert.Equal("B7*C7", sheet.Formula("D7"));
         Assert.Equal("SUM(D4:D10)", sheet.Formula("D11"));
     }
+
+    /// <summary>What each kind of placement means when rows and columns change under the drawing.</summary>
+    [Theory]
+    [InlineData(DrawingPlacement.MoveAndSize, 11, 1, 384, 180)]
+    [InlineData(DrawingPlacement.MoveOnly, 11, 1, 128, 60)]
+    [InlineData(DrawingPlacement.FreeFloating, 9, 0, 128, 60)]
+    public void Placement_DecidesWhatHappensToDrawing(DrawingPlacement placement, int row, int column, int width, int height)
+    {
+        _file.Edit(x =>
+        {
+            var s = x.AddSheet("P");
+            for (int c = 1; c <= 6; c++) s.SetColumnWidth(c, 64 / 7.0);
+            for (int r = 1; r <= 20; r++) s.SetRowHeight(r, 15);
+            var shape = s.AddShape(ShapeStyle.Rectangle);
+            shape.Name = "Box";
+            Assert.Equal(DrawingPlacement.MoveOnly, shape.Placement);
+            shape.AnchorTo(s.GetRange("B10:C12"), placement);
+            Assert.Equal((placement, 9, 1, (128, 60)), (shape.Placement, shape.RowIndex, shape.ColumnIndex, shape.GetSize()));
+            Assert.Equal("B10:C12", shape.GetAnchorRange().Address);
+
+            s.InsertRow(3, 2);
+            s.SetRowHeight(3, 15);
+            s.SetRowHeight(4, 15);
+            for (int c = 1; c <= 3; c++) s.SetColumnWidth(c, 192 / 7.0);
+            for (int r = 12; r <= 14; r++) s.SetRowHeight(r, 45);
+        });
+        using var excel = new ExcelOperator(_file.Path);
+        var saved = excel.GetSheet("P").GetShape("Box");
+        Assert.Equal((placement, row, column, (width, height)), (saved.Placement, saved.RowIndex, saved.ColumnIndex, saved.GetSize()));
+        Assert.Equal(placement == DrawingPlacement.FreeFloating ? 64 : 0, saved.Left);
+    }
+
+    /// <summary>Changing the setting alone moves nothing, whichever way the file states the position.</summary>
+    [Fact]
+    public void Placement_CanBeChanged_WithoutMoving()
+    {
+        _file.EditReport(s =>
+        {
+            foreach (var drawing in new ExcelDrawing[] { s.GetChart("SalesChart"), s.GetShape("Message"), s.GetImage("Logo"), s.AddShape(ShapeStyle.Ellipse) })
+            {
+                var before = (drawing.RowIndex, drawing.ColumnIndex, drawing.Left, drawing.Top, drawing.GetSize());
+                foreach (var placement in new[] { DrawingPlacement.FreeFloating, DrawingPlacement.MoveOnly, DrawingPlacement.MoveAndSize, DrawingPlacement.FreeFloating })
+                {
+                    drawing.Placement = placement;
+                    Assert.Equal(placement, drawing.Placement);
+                    Assert.Equal(before, (drawing.RowIndex, drawing.ColumnIndex, drawing.Left, drawing.Top, drawing.GetSize()));
+                }
+                drawing.SetSize(210, 90);
+                Assert.Equal((DrawingPlacement.FreeFloating, (210, 90)), (drawing.Placement, drawing.GetSize()));
+            }
+        });
+    }
+
+    [Fact]
+    public void AnchorTo_LastCellOfSheet_AndOtherSheet()
+    {
+        _file.Edit(x =>
+        {
+            var s = x.GetSheet("Report");
+            var shape = s.AddShape(ShapeStyle.Rectangle);
+            shape.AnchorTo(s.GetRange("XFC1048575:XFD1048576"));
+            Assert.Equal("XFC1048575:XFD1048576", shape.GetAnchorRange().Address);
+            Assert.Throws<ArgumentException>(() => shape.AnchorTo(x.AddSheet("Other").GetRange("A1")));
+        });
+    }
+
+    [Theory]
+    [InlineData(DrawingPlacement.MoveAndSize)]
+    [InlineData(DrawingPlacement.MoveOnly)]
+    [InlineData(DrawingPlacement.FreeFloating)]
+    public void AnchorTo_WithMargin(DrawingPlacement placement)
+    {
+        _file.Edit(x =>
+        {
+            var s = x.AddSheet("Margin");
+            var cells = s.GetRange("B3:D6");
+            var shape = s.AddShape(ShapeStyle.Rectangle);
+            shape.AnchorTo(cells, placement);
+            var full = shape.GetSize();
+
+            shape.AnchorTo(cells, placement, 4);
+            Assert.Equal((2, 1, 4, 4), (shape.RowIndex, shape.ColumnIndex, shape.Left, shape.Top));
+            Assert.Equal((full.width - 8, full.height - 8), shape.GetSize());
+            Assert.Equal((placement, "B3:D6"), (shape.Placement, shape.GetAnchorRange().Address));
+
+            shape.AnchorTo(cells, placement, new DrawingMargin(1, 2, 3, 0));
+            Assert.Equal((1, 2), (shape.Left, shape.Top));
+            Assert.Equal((full.width - 4, full.height - 2), shape.GetSize());
+
+            // Wider than the first column and the first row
+            shape.AnchorTo(cells, placement, new DrawingMargin(full.width / 2, full.height / 2, 1, 1));
+            Assert.Equal((4, 2), (shape.RowIndex, shape.ColumnIndex));
+            Assert.Equal((full.width - full.width / 2 - 1, full.height - full.height / 2 - 1), shape.GetSize());
+        });
+    }
+
+    [Fact]
+    public void AnchorTo_WithMargin_ThatCannotBe_ChangesNothing()
+    {
+        _file.Edit(x =>
+        {
+            var s = x.AddSheet("Margin");
+            var shape = s.AddShape(ShapeStyle.Rectangle);
+            string before = shape.Element.OuterXml;
+            Assert.Throws<ArgumentException>(() => shape.AnchorTo(s.GetRange("B3"), margin: 500));
+            Assert.Throws<ArgumentOutOfRangeException>(() => shape.AnchorTo(s.GetRange("B3"), margin: -1));
+            Assert.Equal(before, shape.Element.OuterXml);
+
+            shape.AnchorTo(s.GetRange("XFD1048576"), margin: 2);
+            Assert.Equal("XFD1048576", shape.GetAnchorRange().Address);
+        });
+    }
+
+    [Fact]
+    public void Shape_TextAlignment()
+    {
+        _file.EditReport(s =>
+        {
+            var shape = s.GetShape("Message");
+            shape.Text = "a\nb";
+            (shape.VerticalAlignment, shape.HorizontalAlignment) = (VerticalAlignment.Bottom, HorizontalAlignment.Right);
+            Assert.Equal((VerticalAlignment.Bottom, HorizontalAlignment.Right), (shape.VerticalAlignment, shape.HorizontalAlignment));
+            Assert.Throws<ArgumentOutOfRangeException>(() => shape.VerticalAlignment = VerticalAlignment.Justify);
+        });
+        var body = _file.Xml(Drawing).All("txBody").Single();
+        Assert.Equal("b", (string?)body.All("bodyPr").Single().Attribute("anchor"));
+        Assert.All(body.All("pPr"), p => Assert.Equal("r", (string?)p.Attribute("algn")));
+        Assert.Equal(2, body.All("pPr").Count());
+    }
 }

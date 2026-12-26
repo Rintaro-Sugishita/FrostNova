@@ -5,9 +5,9 @@ using System.Text;
 namespace FrostNova.Core.ExcelWork.Internal
 {
     /// <summary>
-    /// Writes an OLE compound file (MS-CFB, version 3), the container Office uses for encrypted documents.
+    /// Reads and writes OLE compound files (MS-CFB, version 3), the container Office uses for encrypted documents.
     /// </summary>
-    internal static class CompoundFile
+    internal static partial class CompoundFile
     {
         private const int SectorSize = 512, MiniSectorSize = 64, MiniStreamCutoff = 4096, EntrySize = 128;
         private const int IdsPerSector = SectorSize / 4, HeaderDifatCount = 109;

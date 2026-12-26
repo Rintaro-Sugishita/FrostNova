@@ -7,7 +7,7 @@ using S = DocumentFormat.OpenXml.Spreadsheet;
 namespace FrostNova.Core.ExcelWork
 {
     /// <summary>A rectangular cell range (1-based, inclusive bounds).</summary>
-    public class Range : IDisposable
+    public partial class Range : IDisposable
     {
         private readonly SheetContext _sheet;
 
@@ -40,9 +40,10 @@ namespace FrostNova.Core.ExcelWork
         {
             get
             {
-                if (IsSingleCell) return _sheet.GetValue(Row, Column);
+                if (IsSingleCell) return _sheet.Current(Row, Column).GetValue(Row, Column);
+                if (_sheet.Book.Mode == CalculationMode.Always) _sheet.Book.CalculateIfNeeded();
                 var values = new object?[RowCount, ColumnCount];
-                foreach (var (row, column, _) in _sheet.CellsIn(Area)) values[row - Row, column - Column] = _sheet.GetValue(row, column);
+                foreach (var (row, column, _) in _sheet.ReadCells(Area)) values[row - Row, column - Column] = _sheet.GetValue(row, column);
                 return values;
             }
             set
@@ -50,10 +51,7 @@ namespace FrostNova.Core.ExcelWork
                 if (value is object?[,] matrix)
                 {
                     int rows = Math.Min(RowCount, matrix.GetLength(0)), columns = Math.Min(ColumnCount, matrix.GetLength(1));
-                    for (int i = 0; i < rows; i++)
-                    {
-                        for (int j = 0; j < columns; j++) _sheet.SetValue(Row + i, Column + j, matrix[i, j]);
-                    }
+                    _sheet.WriteRows(Row, Column, columns, Enumerable.Range(0, rows).Select(i => Enumerable.Range(0, columns).Select(j => matrix[i, j]).ToArray()));
                     return;
                 }
                 foreach (var (row, column) in Positions()) _sheet.SetValue(row, column, value);
@@ -83,15 +81,52 @@ namespace FrostNova.Core.ExcelWork
 
         #endregion
 
-        public T? GetValue<T>() => CellHelper.ConvertTo<T>(Value);
+        /// <summary>
+        /// The formula of the first cell without "=", as Excel shows it, or an empty string. Setting it is the same as
+        /// <see cref="SetFormula"/>.
+        /// </summary>
+        public string Formula
+        {
+            get => _sheet.FormulaOf(Row, Column) is { } text ? FormulaRewriter.RemoveFunctionPrefixes(FormulaRewriter.ShowSpills(text)) : "";
+            set => SetFormula(value);
+        }
+
+        /// <summary>Whether the first cell holds a formula.</summary>
+        public bool HasFormula => _sheet.FormulaOf(Row, Column) != null;
+
+        /// <summary>The value of a single cell as a given type. See <see cref="Sheet.GetValue{T}(int, int)"/>.</summary>
+        public T? GetValue<T>() => IsSingleCell ? _sheet.Current(Row, Column).GetValue<T>(Row, Column) : CellHelper.ConvertTo<T>(Value);
 
         /// <summary>
         /// Set an A1 formula. Every cell of the range gets the same text. Newer functions such as XLOOKUP are stored
-        /// with the prefix Excel needs; results do not spill into neighboring cells.
+        /// with the prefix Excel needs. Functions that return lists, such as FILTER, UNIQUE and SEQUENCE, and references
+        /// like A1# fill as many cells as they need, as if typed into Excel; for other formulas there is
+        /// <see cref="SetDynamicFormula"/>.
         /// </summary>
         public void SetFormula(string formula)
         {
             foreach (var (row, column) in Positions()) _sheet.SetFormula(row, column, formula);
+        }
+
+        /// <summary>
+        /// Set an A1 formula the way current versions of Excel take it: calculated with whole ranges, it fills as many
+        /// cells below and to the right as the result needs. A1:A9*2 gives nine results, and @A1:A9 only the one in line
+        /// with the cell. If anything is in the way, the result is #SPILL!.
+        /// </summary>
+        public void SetDynamicFormula(string formula)
+        {
+            foreach (var (row, column) in Positions()) _sheet.SetFormula(row, column, formula, spills: true);
+        }
+
+        /// <summary>The cells filled by the formula of the first cell, or null if it has no formula that can fill others.</summary>
+        public Range? SpillRange
+        {
+            get
+            {
+                if (_sheet.FindCell(Row, Column) is not { } cell || !SpillStore.IsDynamic(cell)) return null;
+                _sheet.Book.CalculateIfNeeded();
+                return CellArea.TryParse(cell.CellFormula!.Reference?.Value, out var area) ? new Range(_sheet, area.Row1, area.Column1, area.Row2, area.Column2) : null;
+            }
         }
 
         /// <summary>Set a formula written with R1C1 cell references (whole-row and whole-column references are not converted).</summary>
@@ -132,7 +167,9 @@ namespace FrostNova.Core.ExcelWork
             _sheet.Unshare();
 
             // Take a snapshot first: the two areas may overlap.
-            var source = _sheet.CellsIn(Area).Select(c => (c.row, c.column, cell: (S.Cell)c.cell.CloneNode(true))).ToList();
+            var cells = _sheet.CellsIn(Area);
+            var spills = cells.Where(c => SpillStore.IsDynamic(c.cell)).Select(c => CellArea.TryParse(c.cell.CellFormula!.Reference?.Value, out var a) ? a : default).ToList();
+            var source = cells.Select(c => (c.row, c.column, cell: (S.Cell)c.cell.CloneNode(true), isSpilled: _sheet.Book.Spills.Cells.Contains(c.cell) && spills.Any(a => a.Contains(new CellArea(c.row, c.column, c.row, c.column))))).ToList();
             var merges = Merges(_sheet).Select(m => CellArea.Parse(m.Reference!.Value!)).Where(Area.Contains).ToList();
 
             foreach (var (_, _, cell) in target.CellsIn(area))
@@ -140,10 +177,11 @@ namespace FrostNova.Core.ExcelWork
                 target.Clear(cell);
                 cell.StyleIndex = null;
             }
-            foreach (var (row, column, cell) in source)
+            foreach (var (row, column, cell, isSpilled) in source)
             {
                 var copy = target.GetOrCreateCell(row + rows, column + columns);
                 copy.StyleIndex = cell.StyleIndex?.Value;
+                if (isSpilled) continue; // the copy of the formula fills it
                 copy.DataType = cell.DataType?.Value;
                 copy.CellMetaIndex = cell.CellMetaIndex?.Value;
                 foreach (var child in cell.ChildElements) copy.AppendChild(child.CloneNode(true));
@@ -154,7 +192,7 @@ namespace FrostNova.Core.ExcelWork
                 if (formula.Reference?.Value is { } reference)
                 {
                     var a = CellArea.Parse(reference);
-                    formula.Reference = new CellArea(a.Row1 + rows, a.Column1 + columns, a.Row2 + rows, a.Column2 + columns).ToString();
+                    formula.Reference = SpillStore.IsDynamic(copy) ? copy.CellReference!.Value : new CellArea(a.Row1 + rows, a.Column1 + columns, a.Row2 + rows, a.Column2 + columns).ToString();
                 }
                 _sheet.Book.FormulasChanged = true;
             }
@@ -181,14 +219,7 @@ namespace FrostNova.Core.ExcelWork
 
         #region style
 
-        private void ApplyStyle(StyleChange change)
-        {
-            foreach (var (row, column) in Positions())
-            {
-                var cell = _sheet.GetOrCreateCell(row, column);
-                cell.StyleIndex = _sheet.Book.Styles.Derive(_sheet.StyleOf(cell), change);
-            }
-        }
+        private void ApplyStyle(StyleChange change) => _sheet.ApplyStyle(Area, change);
 
         public void SetBackground(Color color) => ApplyStyle(new StyleChange { Fill = color });
 
@@ -211,7 +242,15 @@ namespace FrostNova.Core.ExcelWork
 
         public void SetVerticalContentAlignment(VerticalAlignment verticalAlignment) => ApplyStyle(new StyleChange { Vertical = verticalAlignment });
 
+        /// <summary>Set a number format of Excel, such as "#,##0". For the format strings of .NET see <see cref="SetFormat{T}"/>.</summary>
         public void SetFormat(string format) => ApplyStyle(new StyleChange { Format = format });
+
+        /// <summary>
+        /// Set the number format by a format string of .NET for values of a type, such as
+        /// <c>SetFormat&lt;DateTime&gt;("yyyy/MM/dd HH:mm")</c> or <c>SetFormat&lt;decimal&gt;("N2")</c>. The type only says how the
+        /// format is meant; the cells need not hold such values. See <see cref="ExcelFormat.FromDotNet{T}"/>.
+        /// </summary>
+        public void SetFormat<T>(string format, System.Globalization.CultureInfo? culture = null) => SetFormat(ExcelFormat.FromDotNet<T>(format, culture));
 
         #endregion
 
@@ -280,6 +319,7 @@ namespace FrostNova.Core.ExcelWork
             if (list.Length > 255) throw new ArgumentException("A list written into the rule holds at most 255 characters. Put the items in cells and use AddListValidation(Range).", nameof(items));
             var validation = new S.DataValidation(new S.Formula1("\"" + list.Replace("\"", "\"\"") + "\""))
             {
+                Type = S.DataValidationValues.List,
                 AllowBlank = allowBlank,
                 ErrorStyle = S.DataValidationErrorStyleValues.Warning,
             };
@@ -293,12 +333,20 @@ namespace FrostNova.Core.ExcelWork
         }
 
         public void AddListValidation(Range referenceRange)
-            => AddValidation(new S.DataValidation(new S.Formula1(referenceRange.QualifiedAddress)) { AllowBlank = true });
+            => AddValidation(new S.DataValidation(new S.Formula1(referenceRange.QualifiedAddress)) { Type = S.DataValidationValues.List, AllowBlank = true });
 
         /// <summary>Add a rule, taking the range out of earlier rules because a cell can have only one.</summary>
         private void AddValidation(S.DataValidation validation)
         {
             var all = _sheet.Xml.GetFirstChild<S.DataValidations>() ?? _sheet.AddElement(new S.DataValidations());
+            RemoveValidation(all);
+            validation.SequenceOfReferences = new ListValue<StringValue> { InnerText = Address };
+            all.AppendChild(validation);
+            all.Count = (uint)all.Elements<S.DataValidation>().Count();
+        }
+
+        private void RemoveValidation(S.DataValidations all)
+        {
             foreach (var other in all.Elements<S.DataValidation>().ToList())
             {
                 var areas = (other.SequenceOfReferences?.InnerText ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(CellArea.Parse).ToList();
@@ -307,10 +355,6 @@ namespace FrostNova.Core.ExcelWork
                 if (rest.Count == 0) other.Remove();
                 else other.SequenceOfReferences = new ListValue<StringValue> { InnerText = string.Join(' ', rest) };
             }
-            validation.Type = S.DataValidationValues.List;
-            validation.SequenceOfReferences = new ListValue<StringValue> { InnerText = Address };
-            all.AppendChild(validation);
-            all.Count = (uint)all.Elements<S.DataValidation>().Count();
         }
 
         #endregion

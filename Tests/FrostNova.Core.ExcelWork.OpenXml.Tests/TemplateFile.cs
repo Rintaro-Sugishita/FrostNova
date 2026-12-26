@@ -40,7 +40,8 @@ public sealed class TemplateFile : IDisposable
             using var document = SpreadsheetDocument.Open(file, false);
             return new OpenXmlValidator(FileFormatVersions.Microsoft365).Validate(document).Select(e => $"{e.Part?.Uri} {e.Path?.XPath}: {e.Description}").ToHashSet();
         }
-        Assert.Empty(Errors(path).Except(Errors(Source)));
+        var errors = string.Join("\n", Errors(path).Except(Errors(Source)));
+        Assert.True(errors.Length == 0, errors);
     }
 
     /// <summary>The XML of one part of the saved file.</summary>

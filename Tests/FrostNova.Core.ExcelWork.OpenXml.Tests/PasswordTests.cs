@@ -63,10 +63,13 @@ public sealed class PasswordTests : IDisposable
     }
 
     [Fact]
-    public void Open_EncryptedFile_IsRefusedClearly()
+    public void Open_EncryptedFile_NeedsThePassword()
     {
         using (var excel = new ExcelOperator(_file.Path)) excel.SaveAs(_path, "secret");
-        Assert.Throws<NotSupportedException>(() => new ExcelOperator(_path));
+        Assert.Throws<ExcelPasswordException>(() => new ExcelOperator(_path));
+        using var opened = new ExcelOperator();
+        opened.Open(_path, "secret");
+        Assert.NotEmpty(opened.GetSheetNames());
     }
 
     [Fact]

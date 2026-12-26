@@ -10,7 +10,7 @@
     <AssemblyName>FrostNova.Core.ExcelWork.OpenXml</AssemblyName>
     <PackageId>FrostNova.Core.ExcelWork.OpenXml</PackageId>
     <DefineConstants>$(DefineConstants);EXCELWORK_OPENXML</DefineConstants>
-    <Description>Excel (.xlsx) template editing for FrostNova built directly on the Open XML SDK (MIT, no fee). Edits only the parts it is asked to edit, so charts, shapes and formatting it does not know about stay in the file. Supports editing existing charts and shapes. Cross-platform. Shares the FrostNova.Core.ExcelWork API; formulas are recalculated by Excel, not by this library.</Description>
+    <Description>Excel (.xlsx) template editing for FrostNova built directly on the Open XML SDK (MIT, no fee). Edits only the parts it is asked to edit, so charts, shapes and formatting it does not know about stay in the file. Supports editing existing charts and shapes. Cross-platform. Shares the FrostNova.Core.ExcelWork API; formula results are calculated on save, and formulas beyond the supported functions are left to Excel.</Description>
   </PropertyGroup>
 
   <ItemGroup>
@@ -24,6 +24,11 @@
     <Compile Include="..\FrostNova.Core.ExcelWork.Npoi\DrawingEnums.cs" Link="Shared\DrawingEnums.cs" />
     <Compile Include="..\FrostNova.Core.ExcelWork.Npoi\RangeValue.cs" Link="Shared\RangeValue.cs" />
     <Compile Include="..\FrostNova.Core.ExcelWork.Npoi\TemplateFramework\*.cs" Link="Shared\TemplateFramework\%(Filename).cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Internal\Theme.xml" LogicalName="FrostNova.Theme.xml" />
+    <EmbeddedResource Include="Internal\Printing\TableStyles.xml" LogicalName="FrostNova.TableStyles.xml" />
   </ItemGroup>
 
   <ItemGroup>

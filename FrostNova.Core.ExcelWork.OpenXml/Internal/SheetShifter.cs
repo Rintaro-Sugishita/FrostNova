@@ -11,18 +11,24 @@ namespace FrostNova.Core.ExcelWork.Internal
     /// </summary>
     internal static class SheetShifter
     {
-        public static void Run(SheetContext sheet, ShiftOperation op)
+        public static void Run(SheetContext sheet, ShiftOperation op, bool withTrees = true)
         {
             if (op.Count <= 0) return;
             if (op.At < 1) throw new ArgumentOutOfRangeException(nameof(op), op.At, "Position is outside the sheet.");
             if (op is { IsRow: true, IsInsert: false } && KeepTableRow(sheet, op)) return;
 
+            sheet.ExpandFor(op);
             // Every check comes first: a refused operation must leave the workbook as it was.
             Check(sheet, op);
             sheet.Book.Touch();
+            sheet.Anchors.Settle();
+            sheet.Anchors.Remember();
+
+            var finishCharts = ChartPoints.Follow(sheet, op, withTrees);
 
             var name = sheet.Name;
-            sheet.Book.RewriteFormulas((host, formula) => FormulaRewriter.Rewrite(formula, (target, reference) =>
+            var written = name.Replace("'", "''");
+            sheet.Book.RewriteFormulas((host, formula) => host != null && !string.Equals(host, name, StringComparison.OrdinalIgnoreCase) && !formula.Contains(written, StringComparison.OrdinalIgnoreCase) ? formula : FormulaRewriter.Rewrite(formula, (target, reference) =>
             {
                 if (!string.Equals(target ?? host, name, StringComparison.OrdinalIgnoreCase)) return (target, reference);
                 return op.Map(reference.Area) is { } area ? (target, reference with { Area = area }) : null;
@@ -38,6 +44,8 @@ namespace FrostNova.Core.ExcelWork.Internal
             ShiftComments(sheet, op);
             ShiftAnchors(sheet.Xml, op);
             if (sheet.Part.DrawingsPart is { } drawings) ShiftAnchors(drawings.WorksheetDrawing!, op);
+            finishCharts();
+            sheet.Anchors.Settle();
         }
 
         /// <summary>
@@ -65,10 +73,11 @@ namespace FrostNova.Core.ExcelWork.Internal
             void Refuse(string what, CellArea area)
                 => throw new NotSupportedException($"The operation would break the {what} at {area} on sheet '{sheet.Name}'.");
 
-            if (op.IsInsert && sheet.CellsIn(SheetContext.Everything) is { Count: > 0 } cells)
+            if (op.IsInsert && sheet.StoredCells(SheetContext.Everything) is var cells && cells.Count + sheet.Blocks.Count > 0)
             {
                 int max = op.IsRow ? ExcelOperator.MAX_ROW_COUNT : ExcelOperator.MAX_COLUMN;
-                if (cells.Any(c => op.InBand(new CellArea(c.row, c.column, c.row, c.column)) && (op.IsRow ? c.row : c.column) is var i && i >= op.At && i > max - op.Count))
+                if (cells.Any(c => op.InBand(new CellArea(c.row, c.column, c.row, c.column)) && (op.IsRow ? c.row : c.column) is var i && i >= op.At && i > max - op.Count)
+                    || sheet.Blocks.Any(b => op.Along(b.Area).to >= op.At && op.Along(b.Area).to > max - op.Count))
                 {
                     throw new InvalidOperationException("Inserting would push cells off the sheet.");
                 }
@@ -79,7 +88,7 @@ namespace FrostNova.Core.ExcelWork.Internal
                 if (op.Tears(merge)) Refuse("merged cell", merge);
             }
 
-            foreach (var (row, column, cell) in sheet.CellsIn(SheetContext.Everything))
+            foreach (var (row, column, cell) in sheet.StoredCells(SheetContext.Everything))
             {
                 if (cell.CellFormula?.FormulaType?.Value != S.CellFormulaValues.Array || cell.CellMetaIndex != null) continue;
                 var area = CellArea.TryParse(cell.CellFormula.Reference?.Value, out var a) ? a : new CellArea(row, column, row, column);
@@ -108,7 +117,7 @@ namespace FrostNova.Core.ExcelWork.Internal
 
         private static void ShiftArrays(SheetContext sheet, ShiftOperation op)
         {
-            foreach (var (row, column, cell) in sheet.CellsIn(SheetContext.Everything))
+            foreach (var (row, column, cell) in sheet.StoredCells(SheetContext.Everything))
             {
                 var formula = cell.CellFormula;
                 if (formula?.Reference?.Value == null) continue;
@@ -116,7 +125,7 @@ namespace FrostNova.Core.ExcelWork.Internal
                 if (cell.CellMetaIndex != null && !area.IsSingleCell && (op.Tears(area) || op.CutsInto(area)))
                 {
                     // Results spilled by a dynamic array are recomputed on load; left behind, they would block it.
-                    foreach (var (r, c, spilled) in sheet.CellsIn(area)) if ((r, c) != (row, column)) sheet.Clear(spilled);
+                    sheet.Book.Spills.Withdraw(sheet, cell);
                     area = new CellArea(row, column, row, column);
                 }
                 if (op.Map(area) is { } mapped) formula.Reference = mapped.ToString();
@@ -204,9 +213,7 @@ namespace FrostNova.Core.ExcelWork.Internal
                 if (op.MapIndex((int)(item.Id?.Value ?? 0)) is { } id) item.Id = (uint)id;
                 else item.Remove();
             }
-            if (!breaks.HasChildren) { breaks.Remove(); return; }
-            breaks.SetAttribute(new OpenXmlAttribute("count", "", breaks.ChildElements.Count.ToString()));
-            breaks.SetAttribute(new OpenXmlAttribute("manualBreakCount", "", breaks.Elements<S.Break>().Count(b => b.ManualPageBreak?.Value == true).ToString()));
+            PageSetup.Count(breaks);
         }
 
         private static void ShiftTables(SheetContext sheet, ShiftOperation op)

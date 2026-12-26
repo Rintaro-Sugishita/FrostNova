@@ -8,7 +8,7 @@ namespace FrostNova.Core.ExcelWork.Internal
     /// Encrypts a document with a password to open, using the scheme current Excel versions write themselves
     /// (MS-OFFCRYPTO "agile encryption": AES-256 with SHA-512).
     /// </summary>
-    internal static class PackageEncryption
+    internal static partial class PackageEncryption
     {
         private const int SpinCount = 100000, SaltSize = 16, BlockSize = 16, KeySize = 32, HashSize = 64, SegmentSize = 4096;
         /// <summary>The longest password Excel lets a user enter.</summary>
