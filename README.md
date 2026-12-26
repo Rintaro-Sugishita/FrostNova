@@ -17,7 +17,8 @@ All packages are distributed via [nuget.org](https://www.nuget.org/packages?q=Fr
 | `FrostNova.Core.ExcelWork` | net8.0-windows+ | EPPlus-based Excel file operations and template engine |
 | `FrostNova.Core.ExcelWork.Npoi` | net8.0-windows+ | Drop-in NPOI-based alternative to `FrostNova.Core.ExcelWork` (EPPlus-free — [maintenance fee may apply](#npoi-licensing)) |
 | `FrostNova.Core.ExcelWork.ClosedXml` | net8.0 / net9.0 / net10.0 | Cross-platform ClosedXML-based alternative (MIT, no fee; no images, shapes or charts) |
-| `FrostNova.Core.ExcelWork.OpenXml` | net8.0 / net9.0 / net10.0 | Cross-platform template editing directly on the Open XML SDK (MIT, no fee); edits existing charts and shapes |
+| `FrostNova.Core.ExcelWork.OpenXml` | net8.0 / net9.0 / net10.0 | Cross-platform template editing directly on the Open XML SDK (MIT, no fee); charts, pivot tables, formulas, PDF, images and printing |
+| `FrostNova.Core.ExcelWork.SharePoint` | net8.0 / net9.0 / net10.0 | Edits workbooks on SharePoint and OneDrive for Business without overwriting the changes of others; builds on the OpenXml package |
 | `FrostNova.Core.Registry` | net8.0-windows+ | Windows Registry helpers (startup registration, file associations) |
 | `FrostNova.Core.NativeAOT.Abstractions` | netstandard2.0+ | Marker attributes consumed by the NativeAOT source generator |
 | `FrostNova.Scheduling.Engine` | net8.0 / net9.0 / net10.0 | BOM-based production scheduler (forward / backward) |
@@ -248,37 +249,55 @@ Edits `.xlsx` files directly through the **Open XML SDK** (MIT, no fee). It chan
 change, so charts, shapes and formatting designed in Excel stay in the file. Same namespace and API as the other
 backends — reference **only one** of them per project.
 
+**Documentation:** [API specification (English)](docs/FrostNova.Core.ExcelWork.OpenXml.md) ·
+[API 仕様（日本語）](docs/FrostNova.Core.ExcelWork.OpenXml.ja.md)
+
 ```csharp
 using var excel = new ExcelOperator("template.xlsx");
 var sheet = excel.GetSheet("Report");
 sheet.InsertRow(6, 10);                             // formulas, charts and shapes in the workbook follow
 
 var chart = sheet.GetChart("SalesChart");           // the name shown in Excel's name box
-chart.Title = "Sales 2026";
 chart.SetSeriesRange(0, sheet.GetRange("B4:B18"), sheet.GetRange("A4:A18"));
 sheet.GetShape("Message").Text = "Updated";
-sheet.GetImage("Logo").Replace("logo.png");
-excel.Save();
+
+excel.Save();                                       // calculates the formulas and stores their results
+excel.SavePdf("report.pdf");
 ```
 
-Saving an edited workbook calculates its formulas and stores the results, so other programs can read them. To read
-results before saving, call `excel.Calculate()` and then `sheet.GetValue(...)`. About 110 common functions are
-supported (`SUM`, `SUMIFS`, `VLOOKUP`, `XLOOKUP`, `INDEX`/`MATCH`, `IF`, `TEXT`, dates, …). The package does not
-depend on Windows; only `ExcelOperator.OpenExcel` needs a desktop with a spreadsheet application.
+| Area | What there is |
+| --- | --- |
+| Cells | values, dates and times, rich text, links, notes, comments with replies, find and replace, sort, CSV, `DataTable` |
+| Reports | templates with `{{tags}}` filled in one call: repeated rows, columns and sheets, groups, subtotals, pages; formulas and charts follow |
+| Large data | a million rows written or read in seconds with about 200 MB of memory; rows as objects |
+| Formulas | more than 400 functions, calculated without Excel; results that fill several cells (`FILTER`, `SORT`, `A1#`); table and cross-sheet references |
+| Look | fonts, fills, borders, number formats (also as .NET format strings), protection, conditional formats, data validation |
+| Sheets | rows and columns, grouping, frozen panes, copying (also several sheets at once), names |
+| Lists | tables with totals, filters, pivot tables, sparklines |
+| Drawings | charts (including waterfalls and treemaps), pictures, shapes, form controls (check boxes, lists, buttons and more), and how they are anchored to cells |
+| Output | page setup, headers and footers, page breaks, PDF and printing (as Excel prints or as it looks on the screen), images of sheets, ranges, charts and pages (PNG, JPEG, SVG) |
+| Files | `.xlsx`, `.xlsm`, templates, passwords (opening and saving, AES-256), digital signatures and signature lines, document properties |
 
-For anything not wrapped, `ExcelOperator.Document`, `Sheet.WorksheetPart`, `ExcelDrawing.Element` and
-`ExcelDrawingChart.ChartPart` give access to the underlying SDK objects.
+It runs on Windows, Linux and macOS; neither Excel nor LibreOffice is needed. Printing on Linux and macOS has not been
+tried yet. The old binary format `.xls` cannot be opened. See the specification for the
+[limitations](docs/FrostNova.Core.ExcelWork.OpenXml.md#limitations).
 
-> **Limitations**
->
-> - Formulas using functions the calculator does not know (or results that depend on Excel's language) are saved
->   without a result and listed in `ExcelOperator.UncalculatedCells`. Excel calculates them when it opens the file.
-> - Formulas that spill into neighboring cells (`FILTER`, `UNIQUE`, …) can be kept from a template but not written.
-> - Files can be saved with a password (`SaveAs(path, password)`, AES-256) but not opened with one.
-> - Not supported: `SetFont(Font)` and `AddImage(Bitmap)` (use `SetFontFamily` /
->   `SetFontSize` / `SetBold` and `AddImage(Stream)`), copying sheets that contain pivot tables or slicers.
-> - Inserting or deleting cells that would tear a merged cell, table, pivot table or array formula apart throws
->   `NotSupportedException` and changes nothing.
+---
+
+## FrostNova.Core.ExcelWork.SharePoint
+
+Edits workbooks on SharePoint and OneDrive for Business through Microsoft Graph, using the OpenXml package above. Saving
+never replaces a change somebody else made since the file was read, and waits for locked files. Single cells can also be
+written on the server while others have the workbook open. It has not been tried against a real SharePoint yet.
+
+```csharp
+using var client = new SharePointClient(getToken);           // any source of tokens, such as Azure.Identity
+var file = await client.GetFileAsync("https://contoso.sharepoint.com/:x:/s/Sales/...");
+await file.EditAsync(excel => excel.GetSheet("Report").GetRange("B3").Value = 1200);
+```
+
+**Documentation:** [English](docs/FrostNova.Core.ExcelWork.SharePoint.md) ·
+[日本語](docs/FrostNova.Core.ExcelWork.SharePoint.ja.md)
 
 ---
 

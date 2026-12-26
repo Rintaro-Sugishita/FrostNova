@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFrameworks>net8.0;net9.0;net10.0</TargetFrameworks>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
+    <Version>0.0.1</Version>
+    <Description>Edits Excel workbooks on SharePoint and OneDrive for Business with FrostNova.Core.ExcelWork.OpenXml through Microsoft Graph. Never overwrites a change somebody else made in the meantime, waits for locked files, and can write cells while others have the workbook open. No dependency on an authentication library: bring your own access token.</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FrostNova.Core.ExcelWork.OpenXml\FrostNova.Core.ExcelWork.OpenXml.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -8,6 +8,7 @@
   <Folder Name="/Sample/">
     <Project Path="FrostNova.Core.Wpf.Controls.Sample/FrostNova.Core.Wpf.Controls.Sample.csproj" />
     <Project Path="Sample/FrostNova.Core.ExcelWork.Sample/FrostNova.Core.ExcelWork.Sample.csproj" />
+    <Project Path="Sample/FrostNova.Core.ExcelWork.SharePoint.Check/FrostNova.Core.ExcelWork.SharePoint.Check.csproj" />
     <Project Path="Sample/FrostNova.Core.Wpf.MessageBoxSample/FrostNova.Core.Wpf.MessageBoxSample.csproj" />
     <Project Path="Sample/FrostNova.Scheduling.Sample/FrostNova.Scheduling.Sample.csproj" />
   </Folder>
@@ -17,6 +18,7 @@
     <Project Path="Tests/FrostNova.Core.ExcelWork.ClosedXml.Tests/FrostNova.Core.ExcelWork.ClosedXml.Tests.csproj" />
     <Project Path="Tests/FrostNova.Core.ExcelWork.Npoi.Tests/FrostNova.Core.ExcelWork.Npoi.Tests.csproj" />
     <Project Path="Tests/FrostNova.Core.ExcelWork.OpenXml.Tests/FrostNova.Core.ExcelWork.OpenXml.Tests.csproj" />
+    <Project Path="Tests/FrostNova.Core.ExcelWork.SharePoint.Tests/FrostNova.Core.ExcelWork.SharePoint.Tests.csproj" />
     <Project Path="Tests/FrostNova.Core.TableWorkTest/FrostNova.Core.TableWorkTest.csproj" Id="624e4bee-41d0-40f0-bab3-0830dfa57155" />
     <Project Path="Tests/FrostNova.Core.WpfTest/FrostNova.Core.WpfTest.csproj" />
     <Project Path="Tests/FrostNova.CoreTest/FrostNova.CoreTest.csproj" />
@@ -32,6 +34,7 @@
   <Project Path="FrostNova.Core.EncodingDetection/FrostNova.Core.EncodingDetection.csproj" />
   <Project Path="FrostNova.Core.ExcelWork.Npoi/FrostNova.Core.ExcelWork.Npoi.csproj" />
   <Project Path="FrostNova.Core.ExcelWork.OpenXml/FrostNova.Core.ExcelWork.OpenXml.csproj" />
+  <Project Path="FrostNova.Core.ExcelWork.SharePoint/FrostNova.Core.ExcelWork.SharePoint.csproj" />
   <Project Path="FrostNova.Core.ExcelWork/FrostNova.Core.ExcelWork.csproj" />
   <Project Path="FrostNova.Core.NativeAOT.Abstractions/FrostNova.Core.NativeAOT.Abstractions.csproj" />
   <Project Path="FrostNova.Core.NativeAOT.Generators/FrostNova.Core.NativeAOT.Generators.csproj" />
