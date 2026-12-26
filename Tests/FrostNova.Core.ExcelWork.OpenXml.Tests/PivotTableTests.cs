@@ -248,4 +248,208 @@ public sealed class PivotTableTests : IDisposable
         TemplateFile.AssertValid(_path);
         Assert.DoesNotContain(TemplateFile.Entries(_path).Keys, k => k.Contains("pivot", StringComparison.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void ValuesInRows_LastAndTabular()
+        => Assert.Equal("""
+            年|値|合計
+            2024|合計 / 売上|341
+            |合計 / 数量|16
+            2025|合計 / 売上|420.5
+            |合計 / 数量|12
+            全体の 合計 / 売上||761.5
+            全体の 合計 / 数量||28
+            """.ReplaceLineEndings("\n").Replace("|合計\n2024", "|\n2024"), Table(new() { Rows = ["年"], Values = ["売上", "数量"], HasValuesInRows = true, Layout = PivotLayout.Tabular }));
+
+    [Fact]
+    public void ValuesInRows_BeforeTheFields()
+        => Assert.Equal("""
+            行ラベル|
+            合計 / 売上|
+            2024|341
+            2025|420.5
+            合計 / 数量|
+            2024|16
+            2025|12
+            全体の 合計 / 売上|761.5
+            全体の 合計 / 数量|28
+            """.ReplaceLineEndings("\n"), Table(new() { Rows = ["年"], Values = ["売上", "数量"], HasValuesInRows = true, ValuesPosition = 0 }, t => t.Refresh()));
+
+    [Fact]
+    public void ValuesInRows_BetweenTheFieldsWithSubtotalsPerValue()
+        => Assert.Equal("""
+            |列ラベル||
+            行ラベル|2024|2025|総計
+            西|||
+            合計 / 売上|||
+            みかん||50|50
+            りんご|30|100.5|130.5
+            合計 / 数量|||
+            みかん||4|4
+            りんご|6|1|7
+            西 合計 / 売上|30|150.5|180.5
+            西 合計 / 数量|6|5|11
+            東|||
+            合計 / 売上|||
+            みかん||200|200
+            りんご|300|70|370
+            (空白)|11||11
+            合計 / 数量|||
+            みかん||2|2
+            りんご|3|5|8
+            (空白)|7||7
+            東 合計 / 売上|311|270|581
+            東 合計 / 数量|10|7|17
+            全体の 合計 / 売上|341|420.5|761.5
+            全体の 合計 / 数量|16|12|28
+            """.ReplaceLineEndings("\n"), Table(new() { Rows = ["地域", "商品"], Columns = ["年"], Values = ["売上", "数量"], HasValuesInRows = true, ValuesPosition = 1 }, t => t.Refresh()));
+
+    [Fact]
+    public void ValuesBeforeTheColumnFields()
+        => Assert.Equal("""
+            |列ラベル||||||
+            |合計 / 売上||合計 / 数量||全体の 合計 / 売上|全体の 合計 / 数量
+            行ラベル|2024|2025|2024|2025||
+            西|30|150.5|6|5|180.5|11
+            東|311|270|10|7|581|17
+            総計|341|420.5|16|12|761.5|28
+            """.ReplaceLineEndings("\n").Replace("ラベル||||||", "ラベル|||||"), Table(new() { Rows = ["地域"], Columns = ["年"], Values = ["売上", "数量"], ValuesPosition = 0 }, t => t.Refresh()));
+
+    [Fact]
+    public void CalculatedFields_WorkOnSums()
+    {
+        var options = new PivotOptions
+        {
+            Rows = ["地域"], CalculatedFields = [new("単価", "=売上/数量"), new("倍", "単価 * 2 + IF('数量' > 11, 1, 0)")],
+            Values = [new PivotValue("単価") { Format = "0.0" }, "倍"],
+        };
+        var expected = $"""
+            行ラベル|合計 / 単価|合計 / 倍
+            西|{(180.5 / 11).ToString("R", CultureInfo.InvariantCulture)}|{(180.5 / 11 * 2).ToString("R", CultureInfo.InvariantCulture)}
+            東|{(581.0 / 17).ToString("R", CultureInfo.InvariantCulture)}|{(581.0 / 17 * 2 + 1).ToString("R", CultureInfo.InvariantCulture)}
+            総計|{(761.5 / 28).ToString("R", CultureInfo.InvariantCulture)}|{(761.5 / 28 * 2 + 1).ToString("R", CultureInfo.InvariantCulture)}
+            """.ReplaceLineEndings("\n");
+        Assert.Equal(expected, Table(options));
+        Assert.Equal(expected, Table(options, t => t.Refresh()));
+    }
+
+    /// <summary>In columns with totals Excel passes an error on to the totals of the lines, but not elsewhere.</summary>
+    [Fact]
+    public void CalculatedFields_ErrorsReachTotalsAsInExcel()
+    {
+        using var x = new ExcelOperator();
+        x.Open();
+        var source = Fill(x.GetSheet(1), [["R", "S", "P", "Sales", "Qty"], ["N", "a", "p1", 20, 4], ["N", "b", "p1", 10, null], ["N", "c", "p2", 10, 5], ["E", "a", "p2", 8, 2]]);
+        var options = new PivotOptions { Rows = ["R", "S"], Columns = ["P"], CalculatedFields = [new("Unit", "Sales/Qty")], Values = [new PivotValue("Unit") { Format = "0.00" }], Culture = Japanese };
+        var table = source.CreatePivotTable(x.AddSheet("P").GetRange("A1"), options);
+        string At(string caption, int column) => table.Range.Row is var top && Enumerable.Range(top, table.Range.RowCount).First(r => Equals(x.GetSheet("P").GetRange(r, 1).Value, caption)) is var row ? x.GetSheet("P").GetRange(row, column).Text : "";
+        Assert.Equal(["7.50", "2.00", "#DIV/0!"], new[] { At("N", 2), At("N", 3), At("N", 4) });
+        Assert.Equal(["7.50", "2.57", "#DIV/0!"], new[] { At("総計", 2), At("総計", 3), At("総計", 4) });
+        Assert.Equal("4.00", At("E", 4));
+    }
+
+    [Theory]
+    [InlineData("=売上/なし", "なし")]
+    [InlineData("=売上+A1", "A1")]
+    [InlineData("=$B$2*2", "cells")]
+    [InlineData("=売上*", "cannot be used")]
+    [InlineData("=自分+1", "refers to itself")]
+    public void CalculatedFields_WrongFormulasAreRefused(string formula, string reason)
+    {
+        using var x = new ExcelOperator();
+        x.Open();
+        var source = Fill(x.GetSheet(1), Data);
+        var error = Assert.Throws<ArgumentException>(() => source.CreatePivotTable(x.AddSheet("P").GetRange("A1"), new() { Rows = ["地域"], CalculatedFields = [new("自分", formula)], Values = ["自分"] }));
+        Assert.Contains(reason, error.Message);
+        Assert.Empty(x.GetSheet("P").PivotTables);
+    }
+
+    [Fact]
+    public void CalculatedFields_WithRangesOfTheSameColumnAreRefused()
+    {
+        using var x = new ExcelOperator();
+        x.Open();
+        var source = Fill(x.GetSheet(1), Data);
+        var error = Assert.Throws<ArgumentException>(() => source.CreatePivotTable(x.AddSheet("P").GetRange("A1"), new() { Rows = [new PivotField("数量") { GroupBy = PivotGrouping.Numbers, GroupInterval = 5 }], CalculatedFields = [new("単価", "売上/数量")], Values = ["単価"] }));
+        Assert.Contains("zero", error.Message);
+    }
+
+    [Fact]
+    public void CopiedSheet_SharesTheSource()
+    {
+        using (var x = new ExcelOperator())
+        {
+            x.Open();
+            var data = x.GetSheet(1);
+            Fill(data, Data).CreateTable("Orders").CreatePivotTable(x.AddSheet("P").GetRange("B2"), new() { Rows = ["地域"], Values = ["売上"], Culture = Japanese });
+            var copy = x.CopySheet("P");
+            data.GetRange("E2").Value = 1000;
+            // Tables with one source are refreshed together, as in Excel.
+            copy.PivotTables.Single().Refresh();
+            foreach (var sheet in new[] { copy, x.GetSheet("P") }) Assert.Equal("行ラベル|合計 / 売上\n西|1080\n東|581\n総計|1661", Lines(sheet, sheet.PivotTables.Single().Range));
+            Assert.Single(x.Document.WorkbookPart!.PivotTableCacheDefinitionParts);
+            x.SaveAs(_path);
+        }
+        TemplateFile.AssertValid(_path);
+        using var y = new ExcelOperator(_path);
+        y.RemoveSheet("P");
+        y.GetSheet(2).PivotTables.Single().Refresh();
+        y.GetSheet(2).PivotTables.Single().Delete();
+        Assert.Empty(y.Document.WorkbookPart!.PivotTableCacheDefinitionParts);
+        y.SaveAs(_path);
+        TemplateFile.AssertValid(_path);
+    }
+
+    [Theory]
+    [InlineData("table")]
+    [InlineData("range")]
+    [InlineData("name")]
+    public void CopiedWithItsSource_ReadsTheCopy(string kind)
+    {
+        using (var x = new ExcelOperator())
+        {
+            x.Open();
+            var range = Fill(x.GetSheet(1), Data);
+            var options = new PivotOptions { Rows = ["地域"], Values = ["売上"], Culture = Japanese };
+            var target = x.AddSheet("P").GetRange("B2");
+            var table = kind == "table" ? range.CreateTable("Orders").CreatePivotTable(target, options) : range.CreatePivotTable(target, options);
+            if (kind == "name")
+            {
+                x.DefineName("Source", range);
+                x.Document.WorkbookPart!.PivotTableCacheDefinitionParts.Single().PivotCacheDefinition!.CacheSource!.ReplaceChild(new DocumentFormat.OpenXml.Spreadsheet.WorksheetSource { Name = "Source" }, x.Document.WorkbookPart!.PivotTableCacheDefinitionParts.Single().PivotCacheDefinition!.CacheSource!.FirstChild!);
+            }
+            var copies = x.CopySheets("P", x.GetSheetNames()[0]);
+            copies[1].GetRange("E2").Value = 1000;
+            copies[0].PivotTables.Single().Refresh();
+            table.Refresh();
+            Assert.Equal("A1:F8", copies[0].PivotTables.Single().Source!.Address);
+            Assert.EndsWith("総計|1661", Lines(copies[0], copies[0].PivotTables.Single().Range));
+            Assert.EndsWith("総計|761.5", Lines(x.GetSheet("P"), table.Range));
+            x.SaveAs(_path);
+        }
+        TemplateFile.AssertValid(_path);
+    }
+
+    [Fact]
+    public void CopiedToAnotherWorkbook_KeepsWhatItShows()
+    {
+        using (var from = new ExcelOperator())
+        using (var x = new ExcelOperator())
+        {
+            from.Open();
+            Fill(from.GetSheet(1), Data).CreatePivotTable(from.AddSheet("P").GetRange("B2"), new() { Rows = ["地域"], Values = [new PivotValue("売上") { Format = "0.000" }], Culture = Japanese });
+            x.Open();
+            x.GetSheet(1).Name = "Other";
+            var table = x.AddSheet(from.GetSheet("P")).PivotTables.Single();
+            Assert.Equal("761.500", x.GetSheet("P").GetRange("C5").Text);
+            Assert.False(table.RefreshOnOpen);
+            Assert.Null(table.Source);
+            Assert.Throws<NotSupportedException>(table.Refresh);
+            table.Source = Fill(x.GetSheet("Other"), Data[..3]);
+            table.Refresh();
+            Assert.Equal("300.500", x.GetSheet("P").GetRange("C5").Text);
+            x.SaveAs(_path);
+        }
+        TemplateFile.AssertValid(_path);
+    }
 }

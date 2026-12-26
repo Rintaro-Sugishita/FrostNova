@@ -41,6 +41,9 @@ namespace FrostNova.Core.ExcelWork.Internal
             if (op.IsFullBand) ShiftBreaks(sheet, op);
             ShiftTables(sheet, op);
             ShiftPivots(sheet, op);
+            // Columns with slicers may be gone.
+            SlicerStore.Clean(sheet.Book);
+            TimelineStore.Clean(sheet.Book);
             ShiftComments(sheet, op);
             ShiftAnchors(sheet.Xml, op);
             if (sheet.Part.DrawingsPart is { } drawings) ShiftAnchors(drawings.WorksheetDrawing!, op);

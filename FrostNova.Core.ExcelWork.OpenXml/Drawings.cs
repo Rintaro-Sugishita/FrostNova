@@ -65,7 +65,7 @@ namespace FrostNova.Core.ExcelWork
         private X.NonVisualDrawingProperties Properties => Element.Descendants<X.NonVisualDrawingProperties>().First();
 
         /// <summary>The name shown in Excel's name box and selection pane.</summary>
-        public string Name
+        public virtual string Name
         {
             get => Properties.Name?.Value ?? "";
             set => Properties.Name = value;
@@ -481,7 +481,7 @@ namespace FrostNova.Core.ExcelWork
             => all.FirstOrDefault(d => string.Equals(d.Name, name, StringComparison.OrdinalIgnoreCase))
                ?? throw new ArgumentException($"'{name}' was not found on sheet '{Name}'. Available: {string.Join(", ", all.Select(d => d.Name))}", nameof(name));
 
-        private IEnumerable<ExcelDrawing> GetDrawings() => GetCharts().Concat<ExcelDrawing>(GetShapes()).Concat(GetImages()).Concat(GetFormControls());
+        private IEnumerable<ExcelDrawing> GetDrawings() => GetCharts().Concat<ExcelDrawing>(GetShapes()).Concat(GetImages()).Concat(GetFormControls()).Concat(GetSlicers()).Concat(GetTimelines());
 
         #endregion
 

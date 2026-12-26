@@ -62,7 +62,7 @@ namespace FrostNova.Core.ExcelWork.Internal.Printing
                 page.Unclip();
             }
 
-            private void DrawIcon(string set, int index, double x, double bottom, double size)
+            public void DrawIcon(string set, int index, double x, double bottom, double size)
             {
                 int count = set[0] - '0';
                 Color red = Color.FromArgb(0xF8, 0x69, 0x6B), yellow = Color.FromArgb(0xFF, 0xC0, 0x00), green = Color.FromArgb(0x63, 0xBE, 0x7B), gray = Color.FromArgb(0x80, 0x80, 0x80);
@@ -142,10 +142,10 @@ namespace FrostNova.Core.ExcelWork.Internal.Printing
                 }
             }
 
-            private bool IsFree(int row, int column)
+            public bool IsFree(int row, int column)
                 => !owner._merged.ContainsKey((row, column)) && (owner._sheet.FindCell(row, column) is not { } cell || cell.CellValue == null && cell.InlineString == null);
 
-            private void DrawText(CellArea cell, bool isMerged)
+            public void DrawText(CellArea cell, bool isMerged)
             {
                 var effect = owner.Look(cell.Row1, cell.Column1);
                 if (effect.HidesValue) return;
@@ -262,7 +262,7 @@ namespace FrostNova.Core.ExcelWork.Internal.Printing
             }
 
             /// <summary>Numbers that do not fit lose decimals if they have no format, or are replaced by "#".</summary>
-            private List<StyledText> FitNumber(List<StyledText> texts, object? value, CellStyle style, double available, double inner)
+            public List<StyledText> FitNumber(List<StyledText> texts, object? value, CellStyle style, double available, double inner)
             {
                 var type = owner._type;
                 var format = texts[0].Format;
@@ -294,7 +294,7 @@ namespace FrostNova.Core.ExcelWork.Internal.Printing
             }
 
             /// <summary>Repeat the character a number format fills the cell with, as in the accounting formats.</summary>
-            private List<StyledText> Fill(List<StyledText> texts, double available)
+            public List<StyledText> Fill(List<StyledText> texts, double available)
             {
                 var type = owner._type;
                 var text = texts[0].Text;
@@ -369,7 +369,7 @@ namespace FrostNova.Core.ExcelWork.Internal.Printing
 
             #region borders
 
-            private static int Rank(BorderStyle style) => style switch
+            public static int Rank(BorderStyle style) => style switch
             {
                 BorderStyle.None => 0, BorderStyle.Hair => 1, BorderStyle.Dotted => 2, BorderStyle.DashDotDot => 3, BorderStyle.DashDot => 4, BorderStyle.Dashed => 5, BorderStyle.Thin => 6,
                 BorderStyle.MediumDashDotDot => 7, BorderStyle.MediumDashDot => 8, BorderStyle.MediumDashed => 9, BorderStyle.Medium => 10, BorderStyle.Thick => 11, _ => 12,

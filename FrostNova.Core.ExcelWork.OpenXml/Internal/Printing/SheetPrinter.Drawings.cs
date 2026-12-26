@@ -533,6 +533,15 @@ namespace FrostNova.Core.ExcelWork.Internal.Printing
 
         private void DrawFrame(PrintPage page, X.GraphicFrame frame, double x, double y, double width, double height)
         {
+            var (view, line) = (SlicerStore.View(_sheet, frame), TimelineStore.View(_sheet, frame));
+            if (view != null || line != null)
+            {
+                // LibreOffice knows neither and shows what the file offers instead.
+                if (!IsLibreOffice && view != null) DrawSlicer(page, new Slicer(_sheet, frame, view), x, y, width, height);
+                else if (!IsLibreOffice) DrawTimeline(page, new Timeline(_sheet, frame, line!), x, y, width, height);
+                else if (frame.Ancestors<AlternateContent>().FirstOrDefault()?.Descendants<AlternateContentFallback>().FirstOrDefault()?.GetFirstChild<X.Shape>() is { } shape) DrawShape(page, shape, x, y, width, height);
+                return;
+            }
             var id = ModernChart.References(frame).Select(ModernChart.RelationOf).FirstOrDefault(r => r != null);
             var part = id == null ? null : _sheet.Part.DrawingsPart!.GetPartById(id);
             if (part is not ChartPart && !(part is ExtendedChartPart { ChartSpace: { } space } && ChartPainter.CanDraw(space))) { _omit($"The drawing '{NameOf(frame)}' is of a kind that is not printed."); return; }

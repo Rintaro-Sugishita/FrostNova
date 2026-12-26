@@ -183,7 +183,8 @@ namespace FrostNova.Core.ExcelWork.Internal.Printing
                         continue;
                     }
                 }
-                else if (_rules.KeepsFittedHeights && !isMerged) lines = _type.Lines([new StyledText("", format)]);
+                // Merged cells count with their font as long as they are in one row and do not wrap.
+                else if (_rules.KeepsFittedHeights && (!isMerged || !wraps && _merged[(row, column)] is var merge && merge.Row1 == merge.Row2)) lines = _type.Lines([new StyledText("", format)]);
                 // LibreOffice looks at the text itself only when it can take several lines or has several formats.
                 if (!_rules.KeepsFittedHeights && !wraps && _sheet.RunsOf(cell) == null) lines = [];
                 result = Math.Max(result, _rules.FittedHeight(lines, style.FontSize, wraps));

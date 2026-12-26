@@ -11,6 +11,7 @@ English | [日本語](FrostNova.Core.ExcelWork.OpenXml.ja.md) | [Overview](../RE
 - [Range — cells](#range--cells)
   - [Values](#values)
   - [Large data](#large-data)
+  - [JSON](#json)
   - [Formulas](#formulas)
   - [Rich text, links and notes](#rich-text-links-and-notes)
   - [Comments with replies](#comments-with-replies)
@@ -26,13 +27,18 @@ English | [日本語](FrostNova.Core.ExcelWork.OpenXml.ja.md) | [Overview](../RE
   - [Charts](#charts)
   - [Form controls](#form-controls)
 - [Pivot tables](#pivot-tables)
+  - [Filters, sorting by values and calculated items](#filters-sorting-by-values-and-calculated-items)
+  - [Calculated fields](#calculated-fields)
+  - [Slicers](#slicers)
+  - [Timelines](#timelines)
 - [Page setup](#page-setup)
 - [PDF and printing](#pdf-and-printing)
 - [Images](#images)
+- [HTML](#html)
 - [Digital signatures](#digital-signatures)
   - [Signature lines](#signature-lines)
 - [Calculation](#calculation)
-  - [Supported functions (469)](#supported-functions-469)
+  - [Supported functions (470)](#supported-functions-470)
   - [Without a result](#without-a-result)
 - [Filling a report](#filling-a-report)
   - [Values](#values)
@@ -164,10 +170,11 @@ var total = excel.GetRange("Total");
 | `Select()`, `Select(…)`, `SetSelect()`, `IsTabSelected` | Makes the sheet active, or selects cells on it. |
 | `ReadRows(fromRow = 1)`, `ReadRows<T>(headerRow = 1)` | Reads the rows one after another; see [Large data](#large-data). |
 | `Tables`, `PivotTables`, `AutoFilter`, `RemoveAutoFilter()` | See [Tables and filters](#tables-and-filters) and [Pivot tables](#pivot-tables). |
+| `GetSlicers()`, `GetSlicer(name)`, `GetTimelines()`, `GetTimeline(name)` | See [Slicers](#slicers) and [Timelines](#timelines). |
 | `GetCharts()`, `GetShapes()`, `GetImages()`, `GetChart(name)`, `GetShape(name)`, `GetImage(name)`, `AddChart`, `AddShape`, `AddImage` | See [Drawings](#drawings). |
 | `GetFormControls()`, `GetFormControl(name)`, `AddFormControl` | See [Form controls](#form-controls). |
 | `GetSignatureLines()` | See [Signature lines](#signature-lines). |
-| `PageSetup`, `SavePdf`, `Print`, `SaveImage` | See [Page setup](#page-setup), [PDF and printing](#pdf-and-printing) and [Images](#images). |
+| `PageSetup`, `SavePdf`, `Print`, `SaveImage`, `SaveHtml`, `ToHtml` | See [Page setup](#page-setup), [PDF and printing](#pdf-and-printing), [Images](#images) and [HTML](#html). |
 | `WorksheetPart`, `Refresh()` | The part of the SDK. Call `Refresh` after changing cells through it. |
 
 ### Copying sheets
@@ -181,7 +188,8 @@ Sheet[] copies = excel.CopySheets("Input", "Summary");   // the new Summary read
 - A name for the whole workbook that refers to a copied sheet gets a twin that is valid on the copy only.
 - Copied tables get new names, such as `Sales_2`, and the formulas of the copies use them.
 - A reference across sheets (`Jan:Dec!B2`) of which only one end is copied keeps the original sheets.
-- Sheets with pivot tables or slicers cannot be copied.
+- Copied pivot tables read the same source, or its copy if that sheet is copied in the same call. Copied slicers work on the copied tables only.
+- In a copy from another workbook, pivot tables whose source did not come along keep what they show. Set `PivotTable.Source` to refresh them.
 
 ## Range — cells
 
@@ -198,6 +206,7 @@ Sheet[] copies = excel.CopySheets("Input", "Summary");   // the new Summary read
 | `SetTable(dataTable, isCreateColumn = true, maxRow)` | Reads the cells **into** a `DataTable`. With `true` its columns are made anew. |
 | `SetData(dataTable, withHeader = true, repeatFormat = false)`, `SetData(reader, …)`, `SetData<T>(items, …)` | Writes rows from the first cell on and returns the cells used. The source is a `DataTable`, an `IDataReader` or objects. With `repeatFormat` every row gets the format of the first one with data. Objects get a column per public property; `[DisplayName]` sets the header and `[Browsable(false)]` leaves a property out. |
 | `SetCsv(csv, separator = ',', convertNumbers = true)`, `ToCsv(separator = ',')` | Text with separators. Numbers become numbers unless something would be lost (`007`). |
+| `SetJson(json, withHeader = true, repeatFormat = false, convertDates = true)`, `ToJson(isIndented = false)` | A JSON list of objects; see [JSON](#json). |
 | `Sort(column = 1, isDescending = false, hasHeader = false)`, `Sort(hasHeader, keys…)` | Sorts rows by columns of the range; `SortKey(Column, IsDescending)`. Numbers, texts, logical values, errors, blanks. Texts are compared by characters, not by Japanese readings. |
 | `ClearContents()` | Removes values and formulas and keeps the format. |
 
@@ -247,6 +256,20 @@ Measured on one PC; take them as a guide.
 - `ReadRows<T>` finds a property by its `[DisplayName]` or its name, ignoring case. Properties without a column keep their value. If no header matches, it throws `InvalidOperationException`; a value that does not fit its property throws `FormatException` with the address.
 - Calculating, formatting whole columns of the data, `AutoFit`, pivot tables and copying the sheet keep the data compressed. Changing single cells in it, `Sort`, `AutoFitRow`, PDF and printing work too, but turn the rows into ordinary cells, which takes several times the memory.
 - Calculating a workbook reads all sheets with formulas. For reading only, use `ReadRows` without calculating.
+
+### JSON
+
+```csharp
+sheet.GetRange("A1").SetJson("""[{ "Item": "Apple", "Price": 120, "Date": "2026-12-26" }]""");
+var items = sheet.GetRange("A1:C2").CreateTable("Items");
+items.AppendJson("""[{ "item": "Pear", "price": 90 }]""");            // by the names of the columns
+string json = items.ToJson();                                       // [{"Item":"Apple","Price":120, ...
+```
+
+- One object is one row, and its properties are the columns; the names come from the first row or the columns of the table. A name that is missing in some objects leaves their cells empty.
+- Written: numbers, texts, `true`/`false`, null for empty cells and errors, dates as `2026-12-26` or `2026-12-26T09:30:00`, times as `09:30:00`, durations (`[h]:mm`) as `1.06:15:00`. `System.Text.Json` reads these as `DateTime`, `TimeOnly` and `TimeSpan`.
+- Read: texts in these forms for dates and times become dates and times unless `convertDates` is false; an offset such as `+09:00` is not converted. Whole numbers with more digits than a cell keeps become texts. Lists and objects inside a property are refused with `NotSupportedException`.
+- `AppendJson` finds the columns by name, whatever the order, and refuses names the table does not have.
 
 ### Formulas
 
@@ -426,9 +449,11 @@ table.AutoFilter!.Filter(2, "East");
 | `Name`, `Range`, `DataRange`, `ColumnNames` | `DataRange` leaves out header and totals. |
 | `StyleName`, `HasBandedRows`, `HasBandedColumns`, `HighlightsFirstColumn`, `HighlightsLastColumn` | The look: `TableStyleLight1`–`21`, `Medium1`–`28`, `Dark1`–`11`, or null. |
 | `AppendRows(rows)` | Adds rows of values. Cells below move down when needed; format and column formulas continue. |
+| `ToJson(isIndented = false)`, `AppendJson(json, convertDates = true)` | See [JSON](#json). |
 | `Resize(lastRow)` | Changes which rows belong to the table. No cells move. |
 | `SetTotal(column, function)`, `SetTotalLabel(column, label)`, `RemoveTotals()` | The totals row. `TotalFunction`: `None`, `Sum`, `Average`, `Count`, `CountNumbers`, `Max`, `Min`, `StdDev`, `Var`. |
 | `AutoFilter` | The filter of the header, or null. |
+| `AddSlicer(column, sheet = null)`, `Slicers` | See [Slicers](#slicers). |
 | `CreatePivotTable(destination, options)` | Later rows of the table belong to the source, too. |
 | `Delete()` | Turns the table into ordinary cells. Refused while formulas use its name. |
 | `Element` | The XML of the table. |
@@ -641,6 +666,9 @@ The first row of the source holds the column names. The result is written into t
 | `Name` | `PivotTable1` … | |
 | `Rows`, `Values` | — | At least one of each. |
 | `Columns`, `Filters` | none | `Filters` stand above the table. |
+| `CalculatedFields` | none | `PivotCalculatedField(Name, Formula)`: more columns to use in `Values`. |
+| `HasValuesInRows` | false | Several values stand below each other instead of side by side. |
+| `ValuesPosition` | last | How many row fields (or column fields) come before the values; 0 puts the values first. |
 | `Layout` | `Compact` | `PivotLayout`: `Compact`, `Outline`, `Tabular`. |
 | `HasRowTotals`, `HasColumnTotals` | true | Grand totals at the right and at the bottom. |
 | `StyleName` | `PivotStyleLight16` | |
@@ -663,12 +691,112 @@ The first row of the source holds the column names. The result is written into t
 | --- | --- |
 | `Name`, `Range` | Without the filters. |
 | `Source` | The source cells, or null when they are not in this workbook. After setting them call `Refresh`. |
-| `Refresh()` | Reads the source again, also for tables of a template. Tables with features the library does not know are refused and left as they are. |
+| `Refresh()` | Reads the source again, also for tables of a template. Tables that share one source are refreshed together, as in Excel. Tables with features the library does not know are refused and left as they are. |
 | `RefreshOnOpen` | Leaves that to Excel, whatever features the table uses. |
+| `AddSlicer(field, sheet = null)`, `Slicers` | See [Slicers](#slicers). |
+| `AddTimeline(column, sheet = null)`, `Timelines` | See [Timelines](#timelines). |
 | `Delete()` | Removes the table and its cells. |
 | `Element` | The XML of the table. |
 
-Calculated fields, slicers and values in rows cannot be created.
+### Filters, sorting by values and calculated items
+
+```csharp
+var ranking = source.GetRange("A1:F500").CreatePivotTable(excel.AddSheet("Ranking").GetRange("A3"), new PivotOptions
+{
+    Rows = [new("Product") { Conditions = [PivotFilter.Top(10)], Sort = PivotSort.Descending, SortBy = "Amount" }],
+    Columns = ["Region"],
+    Values = ["Amount"],
+    CalculatedItems = [new("Region", "East + West", "=East+West")],
+});
+// The ten best products, the best one first. In a formula:
+sheet.GetRange("H1").SetFormula("=GETPIVOTDATA(\"Amount\",Ranking!A3,\"Region\",\"East\")");
+```
+
+`PivotField.Conditions` takes one filter of each kind: by values, by labels and by dates. They are applied again with every refresh.
+
+| `PivotFilter` | Description |
+| --- | --- |
+| `Top(amount, unit = Items, by = null)`, `Bottom(…)` | The largest or smallest items. `PivotRank`: `Items` (their number), `Percent`, `Sum` (as many as are needed for that sum). `by` names a value; default the first one. |
+| `ByValue(comparison, value, second = null, by = null)` | Items whose value compares with `ComparisonOperator`. |
+| `ByLabel(comparison, text, second = null)`, `LabelContains(text, negate = false)`, `LabelBeginsWith(…)`, `LabelEndsWith(…)` | By the texts shown. |
+| `ByDate(comparison, date, second = null)` | For a column of dates that is not grouped. |
+
+- `PivotField.SortBy` names the value to sort by, in the direction of `Sort`. Equal values come in the same order as in Excel.
+- `PivotCalculatedItem(Column, Name, Formula)` adds an item to a field, made of its other items: `=East+West*2`. As in Excel, this is not possible together with grouped fields, with averages, standard deviations or variances, and for fields used as filters of the page.
+- `GETPIVOTDATA` reads what the table shows and is `#REF!` for anything else. Items are given as in Excel. An item of a page filter works when it is the only one selected. Groups go by their caption, or by a number: the lower bound of a range of numbers, the number of a year, quarter, month, day, hour, minute or second (such as `2026` or `3`), or a date within a range of days. Outer fields may be left out as long as only one row or column fits.
+
+### Calculated fields
+
+```csharp
+var margins = source.GetRange("A1:F500").CreatePivotTable(excel.AddSheet("Margins").GetRange("A3"), new PivotOptions
+{
+    Rows = ["Region"],
+    Columns = [new("Date") { GroupBy = PivotGrouping.Years }],
+    CalculatedFields = [new("Margin", "=(Amount-Cost)/Amount")],
+    Values = ["Amount", new("Margin") { Format = "0.0%" }],
+    HasValuesInRows = true,                         // Amount and Margin below each other
+});
+```
+
+- As in Excel, the formula works on the **sums** of the columns, in the totals too: `Amount/Quantity` divides the sum of the amounts by the sum of the quantities.
+- Column names with spaces or signs go in single quotes: `'Unit price' * 2`. Other calculated fields and functions can be used, cell references cannot.
+- A column grouped into ranges of numbers cannot be used in a formula; Excel would take it for zero.
+
+### Slicers
+
+```csharp
+var orders = source.GetRange("A1:F500").CreateTable("Orders");
+var report = excel.AddSheet("Report");
+var byRegion = orders.CreatePivotTable(report.GetRange("A3"), new PivotOptions { Rows = ["Region"], Values = ["Amount"] });
+var byProduct = orders.CreatePivotTable(report.GetRange("A20"), new PivotOptions { Rows = ["Product"], Values = ["Amount"] });
+
+Slicer slicer = byRegion.AddSlicer("Channel");      // any column of the source
+slicer.Connect(byProduct);                          // filters both tables
+slicer.Select("Web", "Shop");                       // the tables are calculated again
+slicer.AnchorTo(report.GetRange("E3:F12"));
+slicer.StyleName = "SlicerStyleDark2";
+
+orders.AddSlicer("Region").Select("East");          // hides rows of the table
+```
+
+`PivotTable.AddSlicer` and `ExcelTable.AddSlicer` put it beside the table, or on the sheet given. For dates of a pivot table pass a field: `new("Date") { GroupBy = PivotGrouping.Months }`. `Sheet.GetSlicers()` and `GetSlicer(name)` find those of a template.
+
+| `Slicer` | Description |
+| --- | --- |
+| `Select(items)`, `SelectAll()` | Presses buttons: values or the texts shown, null for blanks. Pivot tables are refreshed, rows of a table are hidden. |
+| `Items` | `SlicerItem`: `Text`, `Value`, `IsSelected`, and `HasData`, which is false when other filters leave nothing of it. |
+| `Connect(pivotTable)` | Filters another pivot table with the same source as well. |
+| `Name`, `Field`, `PivotTables`, `Table` | What it filters. `Table` is null for pivot tables. |
+| `Caption`, `HasHeader`, `ColumnCount`, `ButtonHeight` | `ButtonHeight` in points. |
+| `StyleName` | `SlicerStyleLight1`–`6`, `Dark1`–`6`, `Other1`, `Other2`, a style of the workbook, or null. |
+| `Delete()` | What it has filtered stays filtered; call `SelectAll()` first to show everything again. |
+
+Size, place and `SaveImage` work as for other [drawings](#drawings). Slicers appear in PDF files, prints and images; with the layout of LibreOffice, which has no slicers, the text it shows instead.
+
+### Timelines
+
+```csharp
+var sales = source.GetRange("A1:F500").CreateTable("Sales");
+var months = sales.CreatePivotTable(excel.AddSheet("Months").GetRange("A10"), new PivotOptions { Rows = ["Region"], Values = ["Amount"] });
+
+Timeline timeline = months.AddTimeline("Date");
+timeline.Level = TimelineLevel.Months;
+timeline.Select(new DateTime(2026, 4, 1), new DateTime(2026, 6, 30));
+```
+
+A timeline filters pivot tables by a period. Its field needs dates, and need not be shown in the table.
+
+| `Timeline` | Description |
+| --- | --- |
+| `Select(from, to)`, `SelectAll()` | Both days belong to the period. The pivot tables are refreshed. |
+| `StartDate`, `EndDate` | The period, or null. |
+| `Level` | `TimelineLevel`: `Years`, `Quarters`, `Months`, `Days`. |
+| `Connect(pivotTable)`, `PivotTables`, `Field`, `Name`, `Caption`, `Delete()` | As for slicers. |
+| `ScrollPosition` | The date from which it shows. |
+| `HasHeader`, `HasSelectionLabel`, `HasLevelSelector`, `HasScrollBar` | The parts to show. |
+| `StyleName` | `TimeSlicerStyleLight1`–`6`, `Dark1`–`6`, a style of the workbook, or null. |
+
+`Sheet.GetTimelines()` and `GetTimeline(name)` find those of a template.
 
 ## Page setup
 
@@ -786,6 +914,43 @@ sheet.SaveImage(preview, new ImageOptions { Format = ImageFileFormat.Jpeg, JpegQ
 - Works without Excel and on every system. Text in SVG files is drawn as shapes, so that it looks the same without the fonts; it cannot be selected.
 - An image has at most 250 million pixels, a JPEG at most 65,500 each way; more throws `ArgumentException`. Use `SavePageImages` for long sheets.
 
+## HTML
+
+```csharp
+excel.SaveHtml("report.html", new HtmlOptions { Language = "ja" });   // all visible sheets, in one file
+
+// For a mail: the look is in each cell, the images are attachments.
+var images = new List<HtmlImage>();
+string body = sheet.GetRange("A1:H30").ToHtml(new HtmlOptions
+{
+    UsesInlineStyles = true,
+    DrawingFormat = ImageFileFormat.Png,
+    ImageSource = image => { images.Add(image); return $"cid:image{images.Count}"; },
+});
+```
+
+| Member | Description |
+| --- | --- |
+| `ExcelOperator.SaveHtml(file or stream, options = null)` | All visible sheets, with links to each. |
+| `Sheet.SaveHtml(…)`, `Range.SaveHtml(…)` | One sheet (its print area if there is one) or some cells. Returns `HtmlResult` with its `Omissions`. |
+| `Sheet.ToHtml(options = null)`, `Range.ToHtml(options = null)` | A piece of HTML for a page or a mail. |
+
+| `HtmlOptions` | Default | Description |
+| --- | --- | --- |
+| `Title`, `Language` | name of the file or sheet, none | Of the page. |
+| `ShowsGridLines` | false | The pale lines between cells. |
+| `IncludesDrawings`, `IncludesComments` | true | Notes appear when the mouse is over the cell. |
+| `DrawingFormat` | `Svg` | `Svg` or `Png`. |
+| `ImageSource` | inside the HTML | Gets each `HtmlImage` (`Name`, `ContentType`, `Content`) and returns the address to use. |
+| `UsesInlineStyles` | false; true for `ToHtml()` without options | The look in each cell instead of a style sheet. |
+| `FontDirectories` | none | Fonts to measure with. |
+
+- Cells are a real table with text that can be searched and copied: number formats, fonts, fills, lines, merged cells, column widths, row heights, rich text, links, table styles and conditional formats. Hidden rows and columns are left out.
+- Charts, shapes, pictures, slicers, timelines, turned text and icons are images; slicers do not react to clicks.
+- The page names the fonts of the workbook but does not contain them. With other fonts lines may break elsewhere.
+- Text is always escaped. Links that could run a script or lead to a sheet that is not in the page are left out and reported in `Omissions`.
+- Many mail programs do not show images inside the HTML or place them freely: attach them with `ImageSource`, and use an image of the range where the look matters.
+
 ## Digital signatures
 
 ```csharp
@@ -874,7 +1039,7 @@ sheet.GetRange("G2").SetFormula("SUM(Sales[Amount])");
 sheet.GetRange("G4").SetFormula("XLOOKUP(\"A-1\",Sales[Code],Sales[Price])");
 ```
 
-### Supported functions (469)
+### Supported functions (470)
 
 - `ABS` `ACCRINTM` `ACOS` `ACOSH` `ACOT` `ACOTH` `ADDRESS` `AGGREGATE` `AND` `ARABIC` `ARRAYTOTEXT` `ASC` `ASIN` `ASINH` `ATAN` `ATAN2` `ATANH` `AVEDEV` `AVERAGE` `AVERAGEA` `AVERAGEIF` `AVERAGEIFS`
 - `BASE` `BETA.DIST` `BETA.INV` `BETADIST` `BETAINV` `BIN2DEC` `BIN2HEX` `BIN2OCT` `BINOM.DIST` `BINOM.DIST.RANGE` `BINOM.INV` `BINOMDIST` `BITAND` `BITLSHIFT` `BITOR` `BITRSHIFT` `BITXOR`
@@ -882,7 +1047,7 @@ sheet.GetRange("G4").SetFormula("XLOOKUP(\"A-1\",Sales[Code],Sales[Price])");
 - `DATE` `DATEDIF` `DATESTRING` `DATEVALUE` `DAVERAGE` `DAY` `DAYS` `DAYS360` `DB` `DBCS` `DCOUNT` `DCOUNTA` `DDB` `DEC2BIN` `DEC2HEX` `DEC2OCT` `DECIMAL` `DEGREES` `DELTA` `DEVSQ` `DGET` `DISC` `DMAX` `DMIN` `DOLLARDE` `DOLLARFR` `DPRODUCT` `DROP` `DSTDEV` `DSTDEVP` `DSUM` `DURATION` `DVAR` `DVARP`
 - `EDATE` `EFFECT` `ENCODEURL` `EOMONTH` `ERF` `ERF.PRECISE` `ERFC` `ERFC.PRECISE` `ERROR.TYPE` `EVEN` `EXACT` `EXP` `EXPAND` `EXPON.DIST` `EXPONDIST`
 - `F.DIST` `F.DIST.RT` `F.INV` `F.INV.RT` `F.TEST` `FACT` `FACTDOUBLE` `FALSE` `FDIST` `FILTER` `FIND` `FINDB` `FINV` `FISHER` `FISHERINV` `FIXED` `FLOOR` `FLOOR.MATH` `FLOOR.PRECISE` `FORECAST` `FORECAST.LINEAR` `FREQUENCY` `FTEST` `FV` `FVSCHEDULE`
-- `GAMMA` `GAMMA.DIST` `GAMMA.INV` `GAMMADIST` `GAMMAINV` `GAMMALN` `GAMMALN.PRECISE` `GAUSS` `GCD` `GEOMEAN` `GESTEP` `GROWTH`
+- `GAMMA` `GAMMA.DIST` `GAMMA.INV` `GAMMADIST` `GAMMAINV` `GAMMALN` `GAMMALN.PRECISE` `GAUSS` `GCD` `GEOMEAN` `GESTEP` `GETPIVOTDATA` `GROWTH`
 - `HARMEAN` `HEX2BIN` `HEX2DEC` `HEX2OCT` `HLOOKUP` `HOUR` `HSTACK` `HYPERLINK` `HYPGEOM.DIST` `HYPGEOMDIST`
 - `IF` `IFERROR` `IFNA` `IFS` `IMABS` `IMAGINARY` `IMARGUMENT` `IMCONJUGATE` `IMCOS` `IMCOSH` `IMCOT` `IMCSC` `IMCSCH` `IMDIV` `IMEXP` `IMLN` `IMLOG10` `IMLOG2` `IMPOWER` `IMPRODUCT` `IMREAL` `IMSEC` `IMSECH` `IMSIN` `IMSINH` `IMSQRT` `IMSUB` `IMSUM` `IMTAN` `INDEX` `INDIRECT` `INT` `INTERCEPT` `INTRATE` `IPMT` `IRR` `ISBLANK` `ISERR` `ISERROR` `ISEVEN` `ISFORMULA` `ISLOGICAL` `ISNA` `ISNONTEXT` `ISNUMBER` `ISO.CEILING` `ISODD` `ISOWEEKNUM` `ISPMT` `ISREF` `ISTEXT`
 - `KURT`
@@ -906,7 +1071,7 @@ The results were compared with Excel 2021 (Japanese). The array functions of Mic
 
 ### Without a result
 
-- `LAMBDA` and the functions that need it, `CUBE*`, `GETPIVOTDATA`, `FORECAST.ETS`, `BESSEL*`, `ODD*PRICE`, `ODD*YIELD`, `ACCRINT`, `AMOR*`, `INFO`, `FORMULATEXT`, `DOLLAR`, `YEN`, `BAHTTEXT`
+- `LAMBDA` and the functions that need it, `CUBE*`, `FORECAST.ETS`, `BESSEL*`, `ODD*PRICE`, `ODD*YIELD`, `ACCRINT`, `AMOR*`, `INFO`, `FORMULATEXT`, `DOLLAR`, `YEN`, `BAHTTEXT`
 - `SUBTOTAL` over rows hidden by hand
 - Results that depend on Excel's language, such as reading `"24-Dec-2026"` as a date
 - `TEXT` with a backslash before a letter. `TEXT` follows Japanese Excel.

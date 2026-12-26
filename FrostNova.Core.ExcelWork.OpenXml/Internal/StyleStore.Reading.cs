@@ -2,6 +2,8 @@ using System.Drawing;
 using System.Globalization;
 using DocumentFormat.OpenXml;
 using S = DocumentFormat.OpenXml.Spreadsheet;
+using X14 = DocumentFormat.OpenXml.Office2010.Excel;
+using X15 = DocumentFormat.OpenXml.Office2013.Excel;
 
 namespace FrostNova.Core.ExcelWork.Internal
 {
@@ -165,6 +167,34 @@ namespace FrostNova.Core.ExcelWork.Internal
         }
 
         public S.DifferentialFormat? DifferentialAt(uint index) => _sheet.DifferentialFormats?.Elements<S.DifferentialFormat>().ElementAtOrDefault((int)index);
+
+        /// <summary>The style of slicers that name none.</summary>
+        public string? DefaultSlicerStyle => _sheet.Descendants<X14.SlicerStyles>().FirstOrDefault()?.DefaultSlicerStyle?.Value;
+
+        /// <summary>The formats of the buttons of a slicer style defined in this file.</summary>
+        public Dictionary<X14.SlicerStyleTypeValues, S.DifferentialFormat> SlicerFormats(string name)
+        {
+            var result = new Dictionary<X14.SlicerStyleTypeValues, S.DifferentialFormat>();
+            var formats = _sheet.Descendants<X14.DifferentialFormats>().FirstOrDefault()?.Elements<S.DifferentialFormat>().ToList();
+            var style = _sheet.Descendants<X14.SlicerStyle>().FirstOrDefault(s => string.Equals(s.Name?.Value, name, StringComparison.OrdinalIgnoreCase));
+            foreach (var element in style?.Descendants<X14.SlicerStyleElement>() ?? [])
+                if (element.Type?.Value is { } type && element.FormatId?.Value is { } id && formats?.ElementAtOrDefault((int)id) is { } format) result[type] = format;
+            return result;
+        }
+
+        /// <summary>The style of timelines that name none.</summary>
+        public string? DefaultTimelineStyle => _sheet.Descendants<X15.TimelineStyles>().FirstOrDefault()?.DefaultTimelineStyle?.Value;
+
+        /// <summary>The formats of the parts of a timeline style defined in this file.</summary>
+        public Dictionary<string, S.DifferentialFormat> TimelineFormats(string name)
+        {
+            var result = new Dictionary<string, S.DifferentialFormat>();
+            var formats = _sheet.Descendants<X15.DifferentialFormats>().FirstOrDefault()?.Elements<S.DifferentialFormat>().ToList();
+            var style = _sheet.Descendants<X15.TimelineStyle>().FirstOrDefault(s => string.Equals(s.Name?.Value, name, StringComparison.OrdinalIgnoreCase));
+            foreach (var element in style?.Descendants<X15.TimelineStyleElement>() ?? [])
+                if (element.Type?.InnerText is { } type && element.FormatId?.Value is { } id && formats?.ElementAtOrDefault((int)id) is { } format) result[type] = format;
+            return result;
+        }
 
         /// <summary>A table style defined in this file.</summary>
         public S.TableStyle? TableStyle(string name) => _sheet.TableStyles?.Elements<S.TableStyle>().FirstOrDefault(s => string.Equals(s.Name?.Value, name, StringComparison.OrdinalIgnoreCase));

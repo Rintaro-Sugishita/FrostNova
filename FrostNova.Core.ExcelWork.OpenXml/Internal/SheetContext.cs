@@ -654,6 +654,8 @@ namespace FrostNova.Core.ExcelWork.Internal
                 column++;
             }
             if (renamed.Count == 0 || table.DisplayName?.Value is not { } tableName) return;
+            foreach (var cache in Book.Part.SlicerCacheParts)
+                if (SlicerStore.TableLink(cache)?.TableId?.Value == table.Id?.Value && renamed.TryGetValue(SharedStringStore.Decode(cache.SlicerCacheDefinition!.SourceName?.Value ?? ""), out var now)) cache.SlicerCacheDefinition.SourceName = SharedStringStore.Encode(now);
             // Formulas refer to columns by name.
             Book.RewriteFormulas((_, f) => f.Contains('[') ? FormulaRewriter.RenameColumns(f, tableName, renamed) : f);
         }

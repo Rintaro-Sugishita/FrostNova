@@ -106,6 +106,8 @@ namespace FrostNova.Core.ExcelWork.Internal.Printing
             if (options.JpegQuality is < 1 or > 100) throw new ArgumentOutOfRangeException(nameof(options), options.JpegQuality, "The quality must be between 1 and 100.");
         }
 
+        internal static (int width, int height) WriteDrawing(PrintPage page, double left, double top, double width, double height, Stream stream, ImageOptions options, ImageFileFormat format, Action<string> omit) => Write(page, left, top, width, height, stream, options, format, omit);
+
         private static (int width, int height) Write(PrintPage page, double left, double top, double width, double height, Stream stream, ImageOptions options, ImageFileFormat format, Action<string> omit)
         {
             Check(options);

@@ -29,10 +29,34 @@ namespace FrostNova.Core.ExcelWork
         public void Filter(int column, params string[] texts)
         {
             if (texts.Length == 0) throw new ArgumentException("No text is given.", nameof(texts));
+            Filter(column, texts, []);
+        }
+
+        /// <summary>Excel lists dates by their parts instead of their text.</summary>
+        internal void Filter(int column, IReadOnlyList<string> texts, IReadOnlyList<DateTime> dates)
+        {
             var filters = new S.Filters { Blank = texts.Contains("") ? true : null };
             foreach (var text in texts.Where(t => t.Length > 0)) filters.AppendChild(new S.Filter { Val = text });
+            foreach (var date in dates)
+            {
+                var item = new S.DateGroupItem { Year = (ushort)date.Year, Month = (ushort)date.Month, Day = (ushort)date.Day, DateTimeGrouping = S.DateTimeGroupingValues.Day };
+                if (date.TimeOfDay != TimeSpan.Zero) (item.Hour, item.Minute, item.Second, item.DateTimeGrouping) = ((ushort)date.Hour, (ushort)date.Minute, (ushort)date.Second, S.DateTimeGroupingValues.Second);
+                filters.AppendChild(item);
+            }
             Set(column, filters);
         }
+
+        /// <summary>Whether a row meets the condition of a column, if there is one.</summary>
+        /// <param name="column">The 1-based column within the list.</param>
+        internal bool Matches(int row, int column)
+        {
+            if (_element.Elements<S.FilterColumn>().FirstOrDefault(c => c.ColumnId?.Value == column - 1) is not { } condition) return true;
+            CheckSupported(condition);
+            return Matches(row, Area.Column1 + column - 1, condition);
+        }
+
+        /// <summary>Whether a row meets the conditions of all other columns.</summary>
+        internal bool Passes(int row, int column) => _element.Elements<S.FilterColumn>().All(c => c.ColumnId?.Value == column - 1 || Matches(row, (int)c.ColumnId!.Value + 1));
 
         /// <summary>
         /// Show only rows whose cell compares to a value: a number, a date or a text, in which * and ? stand for any
@@ -114,7 +138,7 @@ namespace FrostNova.Core.ExcelWork
 
         private static void CheckSupported(S.FilterColumn column)
         {
-            if (column.ChildElements.Any(e => e is not (S.Filters or S.CustomFilters)) || column.Descendants<S.DateGroupItem>().Any())
+            if (column.ChildElements.Any(e => e is not (S.Filters or S.CustomFilters)) || column.Descendants<S.DateGroupItem>().Any(d => d.Year == null))
                 throw new NotSupportedException("The list is filtered by a kind of condition this library cannot apply, such as a color or a period.");
         }
 
@@ -140,13 +164,19 @@ namespace FrostNova.Core.ExcelWork
             var text = cell == null ? "" : _sheet.TextOf(cell, _sheet.Book.Styles.Read(_sheet.StyleOf(cell)).Format).Trim();
             if (condition.Filters is { } filters)
             {
-                return text.Length == 0 ? filters.Blank?.Value == true : filters.Elements<S.Filter>().Any(f => string.Equals(f.Val?.Value?.Trim(), text, StringComparison.OrdinalIgnoreCase));
+                return text.Length == 0 ? filters.Blank?.Value == true : filters.Elements<S.Filter>().Any(f => string.Equals(f.Val?.Value?.Trim(), text, StringComparison.OrdinalIgnoreCase))
+                    || filters.Elements<S.DateGroupItem>().Any(d => _sheet.GetValue(row, column) is DateTime date && Contains(d, date));
             }
             var custom = condition.CustomFilters!;
             var raw = cell == null ? null : _sheet.RawValue(cell);
             var results = custom.Elements<S.CustomFilter>().Select(f => Compare(raw, text, f.Operator?.InnerText ?? "equal", f.Val?.Value ?? ""));
             return custom.And?.Value == true ? results.All(r => r) : results.Any(r => r);
         }
+
+        /// <summary>Whether a date lies within a year, a month, or any smaller part.</summary>
+        private static bool Contains(S.DateGroupItem part, DateTime date)
+            => part.Year!.Value == date.Year && (part.Month == null || part.Month.Value == date.Month) && (part.Day == null || part.Day.Value == date.Day)
+                && (part.Hour == null || part.Hour.Value == date.Hour) && (part.Minute == null || part.Minute.Value == date.Minute) && (part.Second == null || part.Second.Value == date.Second);
 
         private static bool Compare(object? raw, string text, string comparison, string wanted)
         {

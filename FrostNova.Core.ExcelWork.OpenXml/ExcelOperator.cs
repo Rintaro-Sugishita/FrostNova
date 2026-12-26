@@ -144,7 +144,7 @@ namespace FrostNova.Core.ExcelWork
             => new Sheet(Book.AddSheet(string.IsNullOrEmpty(sheetName) ? GenerateNewSheetName() : sheetName));
 
         /// <summary>
-        /// Add a copy of a sheet, including its charts, shapes, images and tables. It may belong to another workbook; formulas
+        /// Add a copy of a sheet, including its charts, shapes, images, tables and pivot tables. It may belong to another workbook; formulas
         /// that use sheets or names which this workbook does not have are then replaced by their results.
         /// </summary>
         public Sheet AddSheet(Sheet sheet)
@@ -153,7 +153,7 @@ namespace FrostNova.Core.ExcelWork
             return new Sheet(Book.Import(sheet.Context, Book.Find(sheet.Name) == null ? sheet.Name : GenerateNewSheetName(sheet.Name, [])));
         }
 
-        /// <summary>Copy a sheet, including its charts, shapes, images and tables. Copied charts show the copy's data.</summary>
+        /// <summary>Copy a sheet, including its charts, shapes, images, tables, pivot tables and slicers. Copied charts show the copy's data.</summary>
         public Sheet CopySheet(string srcSheet)
             => CopySheets(srcSheet)[0];
 

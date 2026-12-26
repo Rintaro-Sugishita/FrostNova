@@ -63,6 +63,11 @@ namespace FrostNova.Core.ExcelWork
         /// For groups these are the captions, or the number of a year, quarter or month.</summary>
         public IReadOnlyCollection<object?>? Only { get; init; }
 
+        /// <summary>Order the items by one of the values rather than by their captions: its name, or its column. <see cref="Sort"/> gives the direction.</summary>
+        public string? SortBy { get; init; }
+        /// <summary>Which items to leave out by their values or captions, such as all but the ten largest. For row and column fields.</summary>
+        public IReadOnlyList<PivotFilter> Conditions { get; init; } = [];
+
         /// <summary>The order of values found in an existing pivot table.</summary>
         internal List<object?>? Order { get; init; }
 
@@ -81,6 +86,21 @@ namespace FrostNova.Core.ExcelWork
         public static implicit operator PivotValue(string column) => new(column);
     }
 
+    /// <summary>
+    /// A field that calculates with the sums of the source columns, for each cell of the table and for its totals. A price
+    /// per unit is "=Sales/Quantity", for example.
+    /// </summary>
+    /// <param name="Formula">Refers to columns by their names, in apostrophes when they contain spaces or other signs, as in "='Unit price'*2".</param>
+    public sealed record PivotCalculatedField(string Name, string Formula);
+
+    /// <summary>
+    /// An additional item of a row or column field that calculates with the other items of the field, for each cell of the
+    /// table. As in Excel, it counts in the totals like any other item.
+    /// </summary>
+    /// <param name="Column">The column whose items the formula uses.</param>
+    /// <param name="Formula">Refers to items by their captions, in apostrophes when they contain spaces or other signs, as in "=East+'South West'*2".</param>
+    public sealed record PivotCalculatedItem(string Column, string Name, string Formula);
+
     public sealed record PivotOptions
     {
         /// <summary>By default "PivotTable1", "PivotTable2" ….</summary>
@@ -92,6 +112,14 @@ namespace FrostNova.Core.ExcelWork
         public IReadOnlyList<PivotField> Filters { get; init; } = [];
         /// <summary>At least one is needed.</summary>
         public IReadOnlyList<PivotValue> Values { get; init; } = [];
+        /// <summary>Fields calculated from the sums of other columns, to be used in <see cref="Values"/> by their name.</summary>
+        public IReadOnlyList<PivotCalculatedField> CalculatedFields { get; init; } = [];
+        /// <summary>Items calculated from other items of the same field. Where two of them meet in a cell, the later one decides.</summary>
+        public IReadOnlyList<PivotCalculatedItem> CalculatedItems { get; init; } = [];
+        /// <summary>Put several values below each other instead of side by side.</summary>
+        public bool HasValuesInRows { get; init; }
+        /// <summary>How many row fields, or column fields, come before the values. By default the values come last.</summary>
+        public int? ValuesPosition { get; init; }
         public PivotLayout Layout { get; init; }
         /// <summary>Show the total of each row at the right, when there are column fields.</summary>
         public bool HasRowTotals { get; init; } = true;
@@ -108,7 +136,7 @@ namespace FrostNova.Core.ExcelWork
     }
 
     /// <summary>A pivot table, created by this library or found in the file.</summary>
-    public sealed class PivotTable
+    public sealed partial class PivotTable
     {
         private readonly SheetContext _sheet;
         private readonly PivotTablePart _part;
@@ -154,7 +182,7 @@ namespace FrostNova.Core.ExcelWork
 
         /// <summary>
         /// Read the source again and lay the table out anew, without Excel. Tables with features this library does not know,
-        /// such as calculated fields or value filters, are refused and left as they are; use <see cref="RefreshOnOpen"/> for them.
+        /// such as those of a data model, are refused and left as they are; use <see cref="RefreshOnOpen"/> for them.
         /// </summary>
         public void Refresh() => PivotStore.Refresh(_sheet, _part);
 

@@ -278,6 +278,22 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
             return range with { Area = new CellArea((int)Math.Min(row, lastRow), (int)Math.Min(column, lastColumn), (int)Math.Max(row, lastRow), (int)Math.Max(column, lastColumn)) };
         }
 
+        private static object? PivotData(Invocation c)
+        {
+            if (c.Raw(0) is CellRange) throw new UnsupportedFormulaException("GETPIVOTDATA with the arguments of old versions of Excel is not supported.");
+            if (c.Value(0) is ExcelError error) return error;
+            if (c.Raw(1) is not CellRange table || c.Count % 2 != 0) return ExcelError.Ref;
+            var pairs = new List<(string, object?)>();
+            for (int i = 2; i < c.Count; i += 2)
+            {
+                if (c.Value(i) is ExcelError or null) return c.Value(i) ?? ExcelError.Ref;
+                if (c.Value(i + 1) is ExcelError wrong) return wrong;
+                pairs.Add((Str(c.Value(i)), c.Value(i + 1)));
+            }
+            if (PivotStore.Find(table.Sheet, table.Area.Row1, table.Area.Column1, Str(c.Value(0)), pairs) is not var (row, column)) return ExcelError.Ref;
+            return c.Calculator.Scalar(table with { Area = new CellArea(row, column, row, column) }, c.Scope) ?? 0d;
+        }
+
         private static object? LookupInOrder(Invocation c)
         {
             var source = c.RawArray(1);
@@ -474,6 +490,7 @@ namespace FrostNova.Core.ExcelWork.Internal.Calculation
             // Lookup
             General("INDIRECT", 1, 2, Indirect);
             General("OFFSET", 3, 5, c => Offset(c));
+            General("GETPIVOTDATA", 2, 254, PivotData);
             General("LOOKUP", 2, 3, LookupInOrder);
             Scalar("ADDRESS", 2, 5, (v, _) =>
             {

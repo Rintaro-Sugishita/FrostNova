@@ -220,6 +220,7 @@ namespace FrostNova.Core.ExcelWork
             foreach (var entry in parts?.Elements<S.TablePart>().Where(t => t.Id?.Value == id).ToList() ?? []) entry.Remove();
             if (parts is { HasChildren: false }) parts.Remove(); else if (parts != null) parts.Count = (uint)parts.ChildElements.Count;
             _sheet.Part.DeletePart(_part);
+            SlicerStore.Clean(_sheet.Book);
         }
     }
 

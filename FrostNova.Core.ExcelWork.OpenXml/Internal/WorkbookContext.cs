@@ -363,17 +363,11 @@ namespace FrostNova.Core.ExcelWork.Internal
         public List<SheetContext> CopySheets(IReadOnlyList<SheetContext> sources, IReadOnlyList<string> names)
         {
             foreach (var name in names) CheckName(name);
-            foreach (var source in sources)
-            {
-                source.Anchors.Settle();
-                if (source.Part.PivotTableParts.Any() || source.Part.GetPartsOfType<SlicersPart>().Any())
-                {
-                    throw new NotSupportedException($"Sheet '{source.Name}' contains a pivot table or slicer and cannot be copied.");
-                }
-            }
+            foreach (var source in sources) source.Anchors.Settle();
             var copies = sources.Select((s, i) => CopyParts(s, names[i])).ToList();
             var renamed = sources.Select((s, i) => (s.Name, names[i])).ToDictionary(p => p.Name, p => p.Item2, StringComparer.OrdinalIgnoreCase);
-            var tables = UniquifyTables(copies);
+            var tables = UniquifyTables(copies, out var tableIds);
+            PivotStore.FollowCopies(this, sources.Zip(copies).ToList(), tables, tableIds);
             string Follow(string formula) => RenameTables(FormulaRewriter.RenameSheets(formula, renamed, bothEnds: true), tables);
 
             foreach (var copy in copies)
@@ -417,7 +411,7 @@ namespace FrostNova.Core.ExcelWork.Internal
         public SheetContext Import(SheetContext source, string name)
         {
             CheckName(name);
-            if (source.Part.PivotTableParts.Any() || source.Part.GetPartsOfType<SlicersPart>().Any()) throw new NotSupportedException($"Sheet '{source.Name}' contains a pivot table or slicer and cannot be copied.");
+            source.Anchors.Settle();
             // The formats of this workbook have other numbers.
             source.ExpandAll();
             source.Unshare();
@@ -441,7 +435,8 @@ namespace FrostNova.Core.ExcelWork.Internal
             }
 
             var renamed = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) { [source.Name] = name };
-            var tables = UniquifyTables([copy]);
+            var tables = UniquifyTables([copy], out var tableIds);
+            PivotStore.FollowCopies(source.Book, [(source, copy)], tables, tableIds);
             string Follow(string formula) => RenameTables(FormulaRewriter.RenameSheets(formula, renamed, bothEnds: true), tables);
             var foreign = source.Book.TableNames().Except(source.Part.TableDefinitionParts.Select(p => p.Table!.DisplayName?.Value ?? "")).ToList();
             var names = (source.Book.Xml.DefinedNames?.Elements<S.DefinedName>() ?? []).Where(d => d.Name?.Value?.StartsWith("_xlnm.", StringComparison.Ordinal) == false).ToList();
@@ -515,8 +510,9 @@ namespace FrostNova.Core.ExcelWork.Internal
         }
 
         /// <summary>Table ids and names must be unique in the workbook. Returns the new names of the tables on the copies.</summary>
-        private Dictionary<string, string> UniquifyTables(List<SheetContext> copies)
+        private Dictionary<string, string> UniquifyTables(List<SheetContext> copies, out Dictionary<uint, uint> ids)
         {
+            ids = [];
             var others = _sheets.Except(copies).SelectMany(s => s.Part.TableDefinitionParts).Select(p => p.Table!).ToList();
             uint id = others.Select(t => t.Id?.Value ?? 0).DefaultIfEmpty(0u).Max();
             var names = new HashSet<string>(others.Select(t => t.DisplayName?.Value ?? ""), StringComparer.OrdinalIgnoreCase);
@@ -525,6 +521,7 @@ namespace FrostNova.Core.ExcelWork.Internal
             {
                 string original = table.DisplayName?.Value ?? "Table", name = original;
                 for (int n = 2; !names.Add(name); n++) name = $"{original}_{n}";
+                if (table.Id?.Value is { } old) ids[old] = id + 1;
                 table.Id = ++id;
                 table.Name = table.DisplayName = name;
                 renamed[original] = name;
@@ -571,7 +568,11 @@ namespace FrostNova.Core.ExcelWork.Internal
             string removed = sheet.Name;
             _sheets.Remove(sheet);
             sheet.Entry.Remove();
+            var caches = sheet.Part.PivotTableParts.Select(p => p.PivotTableCacheDefinitionPart).OfType<PivotTableCacheDefinitionPart>().ToList();
             Part.DeletePart(sheet.Part);
+            PivotStore.DropUnused(this, caches);
+            SlicerStore.Clean(this);
+            TimelineStore.Clean(this);
 
             foreach (var name in Xml.DefinedNames?.Elements<S.DefinedName>().ToList() ?? [])
             {

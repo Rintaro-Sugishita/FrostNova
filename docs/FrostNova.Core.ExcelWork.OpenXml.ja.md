@@ -11,6 +11,7 @@
 - [Range — セル範囲](#range--セル範囲)
   - [値](#値)
   - [大量データ](#大量データ)
+  - [JSON](#json)
   - [数式](#数式)
   - [部分書式・リンク・メモ](#部分書式リンクメモ)
   - [返信できるコメント](#返信できるコメント)
@@ -26,13 +27,18 @@
   - [グラフ](#グラフ)
   - [フォームコントロール](#フォームコントロール)
 - [ピボットテーブル](#ピボットテーブル)
+  - [絞り込み・値での並べ替え・集計アイテム](#絞り込み値での並べ替え集計アイテム)
+  - [集計フィールド](#集計フィールド)
+  - [スライサー](#スライサー)
+  - [タイムライン](#タイムライン)
 - [ページ設定](#ページ設定)
 - [PDF と印刷](#pdf-と印刷)
 - [画像への出力](#画像への出力)
+- [HTML](#html)
 - [デジタル署名](#デジタル署名)
   - [署名欄](#署名欄)
 - [計算](#計算)
-  - [対応している関数（469）](#対応している関数469)
+  - [対応している関数（470）](#対応している関数470)
   - [結果を出さないもの](#結果を出さないもの)
 - [帳票への流し込み](#帳票への流し込み)
   - [値](#値)
@@ -164,10 +170,11 @@ var total = excel.GetRange("Total");
 | `Select()`、`Select(…)`、`SetSelect()`、`IsTabSelected` | シートをアクティブにする、またはセルを選択します。 |
 | `ReadRows(fromRow = 1)`、`ReadRows<T>(headerRow = 1)` | 行を順に読みます。[大量データ](#大量データ)を参照。 |
 | `Tables`、`PivotTables`、`AutoFilter`、`RemoveAutoFilter()` | [テーブルとフィルター](#テーブルとフィルター)、[ピボットテーブル](#ピボットテーブル)を参照。 |
+| `GetSlicers()`、`GetSlicer(name)`、`GetTimelines()`、`GetTimeline(name)` | [スライサー](#スライサー)と[タイムライン](#タイムライン)を参照。 |
 | `GetCharts()`、`GetShapes()`、`GetImages()`、`GetChart(name)`、`GetShape(name)`、`GetImage(name)`、`AddChart`、`AddShape`、`AddImage` | [図形・画像・グラフ](#図形画像グラフ)を参照。 |
 | `GetFormControls()`、`GetFormControl(name)`、`AddFormControl` | [フォームコントロール](#フォームコントロール)を参照。 |
 | `GetSignatureLines()` | [署名欄](#署名欄)を参照。 |
-| `PageSetup`、`SavePdf`、`Print`、`SaveImage` | [ページ設定](#ページ設定)、[PDF と印刷](#pdf-と印刷)、[画像への出力](#画像への出力)を参照。 |
+| `PageSetup`、`SavePdf`、`Print`、`SaveImage`、`SaveHtml`、`ToHtml` | [ページ設定](#ページ設定)、[PDF と印刷](#pdf-と印刷)、[画像への出力](#画像への出力)、[HTML](#html) を参照。 |
 | `WorksheetPart`、`Refresh()` | SDK のパーツ。これを使ってセルを変更したら `Refresh` を呼んでください。 |
 
 ### シートのコピー
@@ -181,7 +188,8 @@ Sheet[] copies = excel.CopySheets("Input", "Summary");   // the new Summary read
 - コピーしたシートを指すブック全体の名前には、コピー先のシートだけで有効な同名の定義ができます。
 - コピーしたテーブルには `Sales_2` のような新しい名前が付き、コピー先の数式はそれを使います。
 - シートをまたぐ参照（`Jan:Dec!B2`）の片方の端だけをコピーした場合は、元のシートを指したままです。
-- ピボットテーブルかスライサーのあるシートはコピーできません。
+- コピーしたピボットテーブルは同じ集計元を使います。集計元のシートも同じ呼び出しでコピーした場合は、コピー側を使います。コピーしたスライサーは、コピー側の表だけを絞り込みます。
+- 別のブックからのコピーで集計元がこのブックにないピボットテーブルは、表示内容をそのまま保ちます。更新するには `PivotTable.Source` を設定してください。
 
 ## Range — セル範囲
 
@@ -198,6 +206,7 @@ Sheet[] copies = excel.CopySheets("Input", "Summary");   // the new Summary read
 | `SetTable(dataTable, isCreateColumn = true, maxRow)` | セルを `DataTable` に**読み込みます**。`true` なら列を作り直します。 |
 | `SetData(dataTable, withHeader = true, repeatFormat = false)`、`SetData(reader, …)`、`SetData<T>(items, …)` | 先頭のセルから行を書き込み、使ったセルを返します。元データは `DataTable`、`IDataReader`、オブジェクトのどれかです。`repeatFormat` を `true` にすると、データの 1 行目の書式を全行に付けます。オブジェクトは公開プロパティごとに 1 列になります。`[DisplayName]` が見出しになり、`[Browsable(false)]` のプロパティは除きます。 |
 | `SetCsv(csv, separator = ',', convertNumbers = true)`、`ToCsv(separator = ',')` | 区切り文字付きテキスト。数字は数値にしますが、`007` のように情報が失われるものは文字のままです。 |
+| `SetJson(json, withHeader = true, repeatFormat = false, convertDates = true)`、`ToJson(isIndented = false)` | オブジェクトを並べた JSON。[JSON](#json) を参照。 |
 | `Sort(column = 1, isDescending = false, hasHeader = false)`、`Sort(hasHeader, keys…)` | 範囲内の列で行を並べ替えます。キーは `SortKey(Column, IsDescending)`。順序は数値、文字、論理値、エラー、空白。文字はふりがなではなく文字そのもので比べます。 |
 | `ClearContents()` | 値と数式を消し、書式は残します。 |
 
@@ -247,6 +256,20 @@ foreach (var item in sheet.ReadRows<Item>(headerRow: 4)) Console.WriteLine($"{it
 - `ReadRows<T>` は、見出しと `[DisplayName]` またはプロパティ名を、大文字小文字を区別せずに対応付けます。列のないプロパティは元の値のままです。一致する見出しが 1 つもなければ `InvalidOperationException`、型に合わない値があれば番地付きの `FormatException` になります。
 - 計算、データの列全体への書式設定、`AutoFit`、ピボットテーブル、シートのコピーでは、圧縮したまま処理します。データ内の個別のセルの変更、`Sort`、`AutoFitRow`、PDF、印刷もできますが、行を通常のセルに戻すため、メモリを数倍使います。
 - 計算するときは、数式のあるシートをすべて読み込みます。読むだけなら、計算せずに `ReadRows` を使ってください。
+
+### JSON
+
+```csharp
+sheet.GetRange("A1").SetJson("""[{ "Item": "Apple", "Price": 120, "Date": "2026-12-26" }]""");
+var items = sheet.GetRange("A1:C2").CreateTable("Items");
+items.AppendJson("""[{ "item": "Pear", "price": 90 }]""");            // by the names of the columns
+string json = items.ToJson();                                       // [{"Item":"Apple","Price":120, ...
+```
+
+- 1 つのオブジェクトが 1 行、プロパティが列になります。名前は範囲の 1 行目か、テーブルの列名です。一部のオブジェクトにないプロパティは空のセルになります。
+- 出力: 数値、文字、`true`/`false`。空のセルとエラーは null。日付は `2026-12-26` か `2026-12-26T09:30:00`、時刻は `09:30:00`、経過時間（`[h]:mm`）は `1.06:15:00`。`System.Text.Json` で `DateTime`、`TimeOnly`、`TimeSpan` として読めます。
+- 入力: `convertDates` を `false` にしない限り、日付と時刻の形の文字は日付と時刻にします。`+09:00` のような時差は換算しません。セルに収まらない桁数の整数は文字にします。プロパティの中のリストやオブジェクトは `NotSupportedException` になります。
+- `AppendJson` は順序に関係なく列名で対応付けます。テーブルにない名前は例外になります。
 
 ### 数式
 
@@ -426,9 +449,11 @@ table.AutoFilter!.Filter(2, "East");
 | `Name`、`Range`、`DataRange`、`ColumnNames` | `DataRange` は見出しと集計行を除いた範囲です。 |
 | `StyleName`、`HasBandedRows`、`HasBandedColumns`、`HighlightsFirstColumn`、`HighlightsLastColumn` | 見た目。スタイルは `TableStyleLight1`〜`21`、`Medium1`〜`28`、`Dark1`〜`11`、または null。 |
 | `AppendRows(rows)` | 行を追加します。必要なら下のセルをずらし、書式と列の数式を引き継ぎます。 |
+| `ToJson(isIndented = false)`、`AppendJson(json, convertDates = true)` | [JSON](#json) を参照。 |
 | `Resize(lastRow)` | テーブルに含める行を変えます。セルは動きません。 |
 | `SetTotal(column, function)`、`SetTotalLabel(column, label)`、`RemoveTotals()` | 集計行。`TotalFunction`: `None`、`Sum`、`Average`、`Count`、`CountNumbers`、`Max`、`Min`、`StdDev`、`Var`。 |
 | `AutoFilter` | 見出しのフィルター。なければ null。 |
+| `AddSlicer(column, sheet = null)`、`Slicers` | [スライサー](#スライサー)を参照。 |
 | `CreatePivotTable(destination, options)` | あとで増えた行も集計元に含まれます。 |
 | `Delete()` | 普通のセルに戻します。名前を使う数式がある間はできません。 |
 | `Element` | テーブルの XML。 |
@@ -641,6 +666,9 @@ var pivot = source.GetRange("A1:F500").CreatePivotTable(excel.AddSheet("Pivot").
 | `Name` | `PivotTable1` … | |
 | `Rows`、`Values` | — | それぞれ 1 つ以上必要です。 |
 | `Columns`、`Filters` | なし | `Filters` は表の上に置かれます。 |
+| `CalculatedFields` | なし | `PivotCalculatedField(Name, Formula)`。`Values` で使える列を数式で追加します。 |
+| `HasValuesInRows` | false | 複数の値を横ではなく縦に並べます。 |
+| `ValuesPosition` | 最後 | 値の前に置く行（または列）フィールドの数。0 なら値が先頭になります。 |
 | `Layout` | `Compact` | `PivotLayout`: `Compact`、`Outline`、`Tabular`。 |
 | `HasRowTotals`、`HasColumnTotals` | true | 右端と下端の総計。 |
 | `StyleName` | `PivotStyleLight16` | |
@@ -663,12 +691,112 @@ var pivot = source.GetRange("A1:F500").CreatePivotTable(excel.AddSheet("Pivot").
 | --- | --- |
 | `Name`、`Range` | `Range` はフィルター欄を含みません。 |
 | `Source` | 集計元のセル。このブックになければ null。設定したら `Refresh` を呼んでください。 |
-| `Refresh()` | 集計元を読み直します。テンプレートのピボットにも使えます。未対応の機能を使う表は、変更せずに例外を出します。 |
+| `Refresh()` | 集計元を読み直します。テンプレートのピボットにも使えます。集計元を共有する表は、Excel と同じくまとめて更新します。未対応の機能を使う表は、変更せずに例外を出します。 |
 | `RefreshOnOpen` | 更新を Excel に任せます。どんな機能を使う表でも使えます。 |
+| `AddSlicer(field, sheet = null)`、`Slicers` | [スライサー](#スライサー)を参照。 |
+| `AddTimeline(column, sheet = null)`、`Timelines` | [タイムライン](#タイムライン)を参照。 |
 | `Delete()` | 表とそのセルの内容を削除します。 |
 | `Element` | XML。 |
 
-集計フィールド、スライサー、行への値の配置は作成できません。
+### 絞り込み・値での並べ替え・集計アイテム
+
+```csharp
+var ranking = source.GetRange("A1:F500").CreatePivotTable(excel.AddSheet("Ranking").GetRange("A3"), new PivotOptions
+{
+    Rows = [new("Product") { Conditions = [PivotFilter.Top(10)], Sort = PivotSort.Descending, SortBy = "Amount" }],
+    Columns = ["Region"],
+    Values = ["Amount"],
+    CalculatedItems = [new("Region", "East + West", "=East+West")],
+});
+// The ten best products, the best one first. In a formula:
+sheet.GetRange("H1").SetFormula("=GETPIVOTDATA(\"Amount\",Ranking!A3,\"Region\",\"East\")");
+```
+
+`PivotField.Conditions` には、値・ラベル・日付のフィルターを 1 つずつ指定できます。更新するたびに適用し直します。
+
+| `PivotFilter` | 説明 |
+| --- | --- |
+| `Top(amount, unit = Items, by = null)`、`Bottom(…)` | 上位または下位の項目。`PivotRank`: `Items`（件数）、`Percent`、`Sum`（合計がその値に達するまで）。`by` は基準にする値の名前で、既定は最初の値です。 |
+| `ByValue(comparison, value, second = null, by = null)` | 値を `ComparisonOperator` で比べます。 |
+| `ByLabel(comparison, text, second = null)`、`LabelContains(text, negate = false)`、`LabelBeginsWith(…)`、`LabelEndsWith(…)` | 表示される文字で比べます。 |
+| `ByDate(comparison, date, second = null)` | グループ化していない日付の列に使います。 |
+
+- `PivotField.SortBy` に値の名前を指定すると、その値で `Sort` の向きに並べ替えます。同じ値の並び順も Excel と同じです。
+- `PivotCalculatedItem(Column, Name, Formula)` は、`=East+West*2` のように、同じフィールドのほかの項目から計算する項目を加えます。Excel と同じく、グループ化したフィールド、平均・標準偏差・分散とは併用できず、ページのフィルターに使うフィールドには作れません。
+- `GETPIVOTDATA` は表に表示されている値を返し、それ以外は `#REF!` になります。指定の仕方は Excel と同じです。ページのフィルターの項目は、その 1 つだけを選んでいるときに使えます。グループは名前のほか、数値の範囲は下限、年・四半期・月・日・時・分・秒は番号（`2026`、`3` など）、日数の範囲は中の日付でも指定できます。外側のフィールドは、該当する行か列が 1 つに決まるなら省けます。
+
+### 集計フィールド
+
+```csharp
+var margins = source.GetRange("A1:F500").CreatePivotTable(excel.AddSheet("Margins").GetRange("A3"), new PivotOptions
+{
+    Rows = ["Region"],
+    Columns = [new("Date") { GroupBy = PivotGrouping.Years }],
+    CalculatedFields = [new("Margin", "=(Amount-Cost)/Amount")],
+    Values = ["Amount", new("Margin") { Format = "0.0%" }],
+    HasValuesInRows = true,                         // Amount and Margin below each other
+});
+```
+
+- Excel と同じく、数式は列の**合計**に対して計算します。総計でも同じです。`Amount/Quantity` は「金額の合計 ÷ 数量の合計」です。
+- 空白や記号を含む列名は `'Unit price' * 2` のように単一引用符で囲みます。ほかの集計フィールドと関数は使えますが、セル参照は使えません。
+- 数値の範囲でグループ化した列は数式に使えません。Excel が 0 として扱うためです。
+
+### スライサー
+
+```csharp
+var orders = source.GetRange("A1:F500").CreateTable("Orders");
+var report = excel.AddSheet("Report");
+var byRegion = orders.CreatePivotTable(report.GetRange("A3"), new PivotOptions { Rows = ["Region"], Values = ["Amount"] });
+var byProduct = orders.CreatePivotTable(report.GetRange("A20"), new PivotOptions { Rows = ["Product"], Values = ["Amount"] });
+
+Slicer slicer = byRegion.AddSlicer("Channel");      // any column of the source
+slicer.Connect(byProduct);                          // filters both tables
+slicer.Select("Web", "Shop");                       // the tables are calculated again
+slicer.AnchorTo(report.GetRange("E3:F12"));
+slicer.StyleName = "SlicerStyleDark2";
+
+orders.AddSlicer("Region").Select("East");          // hides rows of the table
+```
+
+`PivotTable.AddSlicer` と `ExcelTable.AddSlicer` は、表の横か、指定したシートに置きます。ピボットテーブルの日付には `new("Date") { GroupBy = PivotGrouping.Months }` のようにフィールドを渡せます。テンプレートのスライサーは `Sheet.GetSlicers()` と `GetSlicer(name)` で取得します。
+
+| `Slicer` | 説明 |
+| --- | --- |
+| `Select(items)`、`SelectAll()` | ボタンを選択します。値か表示文字列で指定し、null は空白を表します。ピボットテーブルは再集計し、テーブルは行を隠します。 |
+| `Items` | `SlicerItem`: `Text`、`Value`、`IsSelected`、`HasData`（ほかの絞り込みで該当データがなければ false）。 |
+| `Connect(pivotTable)` | 同じ集計元の別のピボットテーブルも一緒に絞り込みます。 |
+| `Name`、`Field`、`PivotTables`、`Table` | 絞り込みの対象。ピボットテーブル用なら `Table` は null。 |
+| `Caption`、`HasHeader`、`ColumnCount`、`ButtonHeight` | `ButtonHeight` はポイント単位。 |
+| `StyleName` | `SlicerStyleLight1`〜`6`、`Dark1`〜`6`、`Other1`、`Other2`、ブック内のスタイル、または null。 |
+| `Delete()` | 絞り込みはそのまま残ります。すべて表示するには、先に `SelectAll()` を呼んでください。 |
+
+大きさ、位置、`SaveImage` はほかの[図形](#図形画像グラフ)と同じです。PDF、印刷、画像にも描画します。LibreOffice のレイアウトでは、スライサーに対応していない LibreOffice と同じ代替テキストになります。
+
+### タイムライン
+
+```csharp
+var sales = source.GetRange("A1:F500").CreateTable("Sales");
+var months = sales.CreatePivotTable(excel.AddSheet("Months").GetRange("A10"), new PivotOptions { Rows = ["Region"], Values = ["Amount"] });
+
+Timeline timeline = months.AddTimeline("Date");
+timeline.Level = TimelineLevel.Months;
+timeline.Select(new DateTime(2026, 4, 1), new DateTime(2026, 6, 30));
+```
+
+ピボットテーブルを期間で絞り込みます。日付の列が必要ですが、表に表示していない列でも使えます。
+
+| `Timeline` | 説明 |
+| --- | --- |
+| `Select(from, to)`、`SelectAll()` | 両端の日を含みます。ピボットテーブルは再集計します。 |
+| `StartDate`、`EndDate` | 期間。なければ null。 |
+| `Level` | `TimelineLevel`: `Years`、`Quarters`、`Months`、`Days`。 |
+| `Connect(pivotTable)`、`PivotTables`、`Field`、`Name`、`Caption`、`Delete()` | スライサーと同じです。 |
+| `ScrollPosition` | 表示を始める日付。 |
+| `HasHeader`、`HasSelectionLabel`、`HasLevelSelector`、`HasScrollBar` | 表示する部分。 |
+| `StyleName` | `TimeSlicerStyleLight1`〜`6`、`Dark1`〜`6`、ブック内のスタイル、または null。 |
+
+テンプレートのタイムラインは `Sheet.GetTimelines()` と `GetTimeline(name)` で取得します。
 
 ## ページ設定
 
@@ -786,6 +914,43 @@ sheet.SaveImage(preview, new ImageOptions { Format = ImageFileFormat.Jpeg, JpegQ
 - Excel は不要で、OS も問いません。SVG の文字は図形として描くので、フォントがない環境でも同じ見た目になりますが、文字として選択はできません。
 - 画像は最大 2 億 5 千万ピクセル、JPEG は縦横とも最大 65,500 ピクセルです。超えると `ArgumentException` になります。長いシートには `SavePageImages` を使ってください。
 
+## HTML
+
+```csharp
+excel.SaveHtml("report.html", new HtmlOptions { Language = "ja" });   // all visible sheets, in one file
+
+// For a mail: the look is in each cell, the images are attachments.
+var images = new List<HtmlImage>();
+string body = sheet.GetRange("A1:H30").ToHtml(new HtmlOptions
+{
+    UsesInlineStyles = true,
+    DrawingFormat = ImageFileFormat.Png,
+    ImageSource = image => { images.Add(image); return $"cid:image{images.Count}"; },
+});
+```
+
+| メンバー | 説明 |
+| --- | --- |
+| `ExcelOperator.SaveHtml(ファイルまたはストリーム, options = null)` | 表示中のすべてのシート。各シートへのリンクが付きます。 |
+| `Sheet.SaveHtml(…)`、`Range.SaveHtml(…)` | 1 シート（印刷範囲があればその範囲）、または指定したセル。`HtmlResult` を返し、出力できなかったものは `Omissions` に入ります。 |
+| `Sheet.ToHtml(options = null)`、`Range.ToHtml(options = null)` | ページやメールに埋め込む HTML の断片。 |
+
+| `HtmlOptions` | 既定 | 説明 |
+| --- | --- | --- |
+| `Title`、`Language` | ファイル名かシート名、なし | ページの題名と言語。 |
+| `ShowsGridLines` | false | セルの間の薄い線。 |
+| `IncludesDrawings`、`IncludesComments` | true | メモはセルにマウスを重ねると表示されます。 |
+| `DrawingFormat` | `Svg` | `Svg` か `Png`。 |
+| `ImageSource` | HTML に埋め込み | 画像ごとに `HtmlImage`（`Name`、`ContentType`、`Content`）を受け取り、使うアドレスを返します。 |
+| `UsesInlineStyles` | false。`ToHtml()` を引数なしで呼ぶと true | スタイルシートの代わりに、書式を各セルに書きます。 |
+| `FontDirectories` | なし | 文字幅の計測に使うフォントの場所。 |
+
+- セルは検索やコピーのできる本物の表になります。表示形式、フォント、塗りつぶし、罫線、結合、列幅、行の高さ、部分書式、リンク、テーブルのスタイル、条件付き書式を反映します。非表示の行と列は出力しません。
+- グラフ、図形、画像、スライサー、タイムライン、回転した文字、アイコンは画像になります。スライサーを押しても絞り込みはできません。
+- ページにはブックのフォント名を書きますが、フォント自体は含みません。別のフォントで表示されると、折り返しの位置が変わることがあります。
+- 文字は必ずエスケープします。スクリプトを実行できるリンクと、ページにないシートへのリンクは出力せず、`Omissions` で知らせます。
+- 多くのメールソフトは、HTML に埋め込んだ画像や自由な位置の画像を表示しません。`ImageSource` で添付ファイルにし、見た目が重要なら範囲を画像にしてください。
+
 ## デジタル署名
 
 ```csharp
@@ -874,7 +1039,7 @@ sheet.GetRange("G2").SetFormula("SUM(Sales[Amount])");
 sheet.GetRange("G4").SetFormula("XLOOKUP(\"A-1\",Sales[Code],Sales[Price])");
 ```
 
-### 対応している関数（469）
+### 対応している関数（470）
 
 - `ABS` `ACCRINTM` `ACOS` `ACOSH` `ACOT` `ACOTH` `ADDRESS` `AGGREGATE` `AND` `ARABIC` `ARRAYTOTEXT` `ASC` `ASIN` `ASINH` `ATAN` `ATAN2` `ATANH` `AVEDEV` `AVERAGE` `AVERAGEA` `AVERAGEIF` `AVERAGEIFS`
 - `BASE` `BETA.DIST` `BETA.INV` `BETADIST` `BETAINV` `BIN2DEC` `BIN2HEX` `BIN2OCT` `BINOM.DIST` `BINOM.DIST.RANGE` `BINOM.INV` `BINOMDIST` `BITAND` `BITLSHIFT` `BITOR` `BITRSHIFT` `BITXOR`
@@ -882,7 +1047,7 @@ sheet.GetRange("G4").SetFormula("XLOOKUP(\"A-1\",Sales[Code],Sales[Price])");
 - `DATE` `DATEDIF` `DATESTRING` `DATEVALUE` `DAVERAGE` `DAY` `DAYS` `DAYS360` `DB` `DBCS` `DCOUNT` `DCOUNTA` `DDB` `DEC2BIN` `DEC2HEX` `DEC2OCT` `DECIMAL` `DEGREES` `DELTA` `DEVSQ` `DGET` `DISC` `DMAX` `DMIN` `DOLLARDE` `DOLLARFR` `DPRODUCT` `DROP` `DSTDEV` `DSTDEVP` `DSUM` `DURATION` `DVAR` `DVARP`
 - `EDATE` `EFFECT` `ENCODEURL` `EOMONTH` `ERF` `ERF.PRECISE` `ERFC` `ERFC.PRECISE` `ERROR.TYPE` `EVEN` `EXACT` `EXP` `EXPAND` `EXPON.DIST` `EXPONDIST`
 - `F.DIST` `F.DIST.RT` `F.INV` `F.INV.RT` `F.TEST` `FACT` `FACTDOUBLE` `FALSE` `FDIST` `FILTER` `FIND` `FINDB` `FINV` `FISHER` `FISHERINV` `FIXED` `FLOOR` `FLOOR.MATH` `FLOOR.PRECISE` `FORECAST` `FORECAST.LINEAR` `FREQUENCY` `FTEST` `FV` `FVSCHEDULE`
-- `GAMMA` `GAMMA.DIST` `GAMMA.INV` `GAMMADIST` `GAMMAINV` `GAMMALN` `GAMMALN.PRECISE` `GAUSS` `GCD` `GEOMEAN` `GESTEP` `GROWTH`
+- `GAMMA` `GAMMA.DIST` `GAMMA.INV` `GAMMADIST` `GAMMAINV` `GAMMALN` `GAMMALN.PRECISE` `GAUSS` `GCD` `GEOMEAN` `GESTEP` `GETPIVOTDATA` `GROWTH`
 - `HARMEAN` `HEX2BIN` `HEX2DEC` `HEX2OCT` `HLOOKUP` `HOUR` `HSTACK` `HYPERLINK` `HYPGEOM.DIST` `HYPGEOMDIST`
 - `IF` `IFERROR` `IFNA` `IFS` `IMABS` `IMAGINARY` `IMARGUMENT` `IMCONJUGATE` `IMCOS` `IMCOSH` `IMCOT` `IMCSC` `IMCSCH` `IMDIV` `IMEXP` `IMLN` `IMLOG10` `IMLOG2` `IMPOWER` `IMPRODUCT` `IMREAL` `IMSEC` `IMSECH` `IMSIN` `IMSINH` `IMSQRT` `IMSUB` `IMSUM` `IMTAN` `INDEX` `INDIRECT` `INT` `INTERCEPT` `INTRATE` `IPMT` `IRR` `ISBLANK` `ISERR` `ISERROR` `ISEVEN` `ISFORMULA` `ISLOGICAL` `ISNA` `ISNONTEXT` `ISNUMBER` `ISO.CEILING` `ISODD` `ISOWEEKNUM` `ISPMT` `ISREF` `ISTEXT`
 - `KURT`
@@ -906,7 +1071,7 @@ sheet.GetRange("G4").SetFormula("XLOOKUP(\"A-1\",Sales[Code],Sales[Price])");
 
 ### 結果を出さないもの
 
-- `LAMBDA` とそれを使う関数、`CUBE*`、`GETPIVOTDATA`、`FORECAST.ETS`、`BESSEL*`、`ODD*PRICE`、`ODD*YIELD`、`ACCRINT`、`AMOR*`、`INFO`、`FORMULATEXT`、`DOLLAR`、`YEN`、`BAHTTEXT`
+- `LAMBDA` とそれを使う関数、`CUBE*`、`FORECAST.ETS`、`BESSEL*`、`ODD*PRICE`、`ODD*YIELD`、`ACCRINT`、`AMOR*`、`INFO`、`FORMULATEXT`、`DOLLAR`、`YEN`、`BAHTTEXT`
 - 手動で非表示にした行を含む `SUBTOTAL`
 - `"24-Dec-2026"` を日付として読むなど、Excel の言語によって変わるもの
 - 英字の前に円記号（バックスラッシュ）がある形式の `TEXT`。`TEXT` は日本語版 Excel に合わせています

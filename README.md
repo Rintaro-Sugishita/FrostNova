@@ -267,15 +267,15 @@ excel.SavePdf("report.pdf");
 
 | Area | What there is |
 | --- | --- |
-| Cells | values, dates and times, rich text, links, notes, comments with replies, find and replace, sort, CSV, `DataTable` |
+| Cells | values, dates and times, rich text, links, notes, comments with replies, find and replace, sort, CSV, JSON, `DataTable` |
 | Reports | templates with `{{tags}}` filled in one call: repeated rows, columns and sheets, groups, subtotals, pages; formulas and charts follow |
 | Large data | a million rows written or read in seconds with about 200 MB of memory; rows as objects |
 | Formulas | more than 400 functions, calculated without Excel; results that fill several cells (`FILTER`, `SORT`, `A1#`); table and cross-sheet references |
 | Look | fonts, fills, borders, number formats (also as .NET format strings), protection, conditional formats, data validation |
 | Sheets | rows and columns, grouping, frozen panes, copying (also several sheets at once), names |
-| Lists | tables with totals, filters, pivot tables, sparklines |
+| Lists | tables with totals, filters, pivot tables (filters, calculated fields and items), slicers, timelines, sparklines |
 | Drawings | charts (including waterfalls and treemaps), pictures, shapes, form controls (check boxes, lists, buttons and more), and how they are anchored to cells |
-| Output | page setup, headers and footers, page breaks, PDF and printing (as Excel prints or as it looks on the screen), images of sheets, ranges, charts and pages (PNG, JPEG, SVG) |
+| Output | page setup, headers and footers, page breaks, PDF and printing (as Excel prints or as it looks on the screen), images of sheets, ranges, charts and pages (PNG, JPEG, SVG), HTML |
 | Files | `.xlsx`, `.xlsm`, templates, passwords (opening and saving, AES-256), digital signatures and signature lines, document properties |
 
 It runs on Windows, Linux and macOS; neither Excel nor LibreOffice is needed. Printing on Linux and macOS has not been
