@@ -47,7 +47,7 @@ namespace FrostNova.Core.ExcelWork.SharePoint
         internal SharePointConflictException(string message, int status = 0, string code = "") : base(message, status, code) { }
     }
 
-    /// <summary>The file is locked: open in a program that does not share it, or checked out by somebody else. Nothing was saved.</summary>
+    /// <summary>The file is locked: open in Excel or another program, or checked out by somebody else. Nothing was saved. <see cref="SharePointFile.OpenLiveAsync"/> can write cells while a workbook is open in Excel.</summary>
     public sealed class SharePointLockedException : SharePointException
     {
         internal SharePointLockedException(string message, int status = 0, string code = "") : base(message, status, code) { }

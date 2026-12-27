@@ -288,7 +288,8 @@ tried yet. The old binary format `.xls` cannot be opened. See the specification 
 
 Edits workbooks on SharePoint and OneDrive for Business through Microsoft Graph, using the OpenXml package above. Saving
 never replaces a change somebody else made since the file was read, and waits for locked files. Single cells can also be
-written on the server while others have the workbook open. It has not been tried against a real SharePoint yet.
+written on the server while others have the workbook open. While somebody has it open in
+Excel, SharePoint refuses to replace the whole file; writing cells works.
 
 ```csharp
 using var client = new SharePointClient(getToken);           // any source of tokens, such as Azure.Identity

@@ -149,7 +149,7 @@ namespace FrostNova.Core.ExcelWork.SharePoint.Internal
             }
             var detail = (code, text) switch { ("", "") => "", ("", _) => " " + text, (_, "") => $" ({code})", _ => $" {text} ({code})" };
             if (status == 423 || Is(code, "accessConflict") || Is(code, "invalidSessionAccessConflict") || Is(code, "resourceLocked"))
-                return new SharePointLockedException("The file is locked: it is open in a program that does not share it, or checked out." + detail, status, code);
+                return new SharePointLockedException("The file is locked: somebody has it open, or checked it out. OpenLiveAsync can write cells while a workbook is open in Excel." + detail, status, code);
             if (status == 412 || Is(code, "nameAlreadyExists") || Is(code, "resourceModified"))
                 return new SharePointConflictException((Is(code, "nameAlreadyExists") ? "A file of that name exists already." : "The file was changed by somebody else.") + detail, status, code);
             return new SharePointException(status switch

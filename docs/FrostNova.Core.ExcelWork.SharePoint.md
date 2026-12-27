@@ -3,8 +3,9 @@
 Edits workbooks on SharePoint and OneDrive for Business through Microsoft Graph. It builds on
 [FrostNova.Core.ExcelWork.OpenXml](FrostNova.Core.ExcelWork.OpenXml.md). [日本語](FrostNova.Core.ExcelWork.SharePoint.ja.md)
 
-> **Not yet tried against a real SharePoint.** It follows the published description of Microsoft Graph and is tested
-> against a stand-in. `Sample/FrostNova.Core.ExcelWork.SharePoint.Check` tries it on a real site.
+> **Tried on one real SharePoint** (December 2026): creating, editing, conflicts, files above 20 MB, checking out, and writing
+> cells on the server while the workbook was open in desktop Excel. While it was open there, SharePoint refused to replace
+> the whole file. `Sample/FrostNova.Core.ExcelWork.SharePoint.Check` tries it on your own site.
 
 ```csharp
 using FrostNova.Core.ExcelWork;
@@ -25,7 +26,7 @@ await file.EditAsync(excel =>
 | --- | --- | --- |
 | How | reads the file, edits it here, saves it as a new version | Excel on the server changes single cells |
 | Can do | everything of the OpenXml package: templates, charts, tables, PDF … | read and write cells, add rows to tables |
-| Others have the file open | may be locked, then it waits; fails after `LockTimeout` | made for this |
+| Others have the file open | expect a lock: it waits, and fails after `LockTimeout` without saving | made for this |
 | Sign-in | a person or an app | a person only |
 
 This is not co-authoring in the sense of Excel, where every key stroke is merged. The first way replaces the file, but never
@@ -115,7 +116,7 @@ var cells = await live.ReadAsync("Report", "A1:C10");
 | Exception | Meaning |
 | --- | --- |
 | `SharePointConflictException` | Somebody else changed the file, or the name is taken. Nothing was saved. |
-| `SharePointLockedException` | The file is locked or checked out. Nothing was saved. |
+| `SharePointLockedException` | The file is locked, such as by an open Excel, or checked out. Nothing was saved. Try later, or write cells with `OpenLiveAsync`. |
 | `SharePointException` | Everything else, with `StatusCode` and `Code`. |
 
 `IsOutcomeUnknown` is true when the connection failed at a point where nobody can tell whether the change was made. It is not

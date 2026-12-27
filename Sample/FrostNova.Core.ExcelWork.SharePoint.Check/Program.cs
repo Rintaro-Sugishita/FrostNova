@@ -115,6 +115,13 @@ await Step("8 チェックアウトとチェックイン", async () =>
     return await Cells(file, "I1");
 });
 await Step("9 サーバー上のブックに書き込む", LiveAsync);
+// Shows whether the session on the server itself keeps the file locked for a while.
+await Step("9-2 その直後にファイルごと編集して保存", async () =>
+{
+    var time = Stopwatch.StartNew();
+    await RetryAsync(() => file.EditAsync(e => e.GetSheet("Sheet1").GetRange("L1").Value = "直後"), TimeSpan.FromMinutes(3));
+    return $"{await Cells(file, "L1")}、保存まで {time.Elapsed.TotalSeconds:N0} 秒";
+});
 
 Console.WriteLine();
 Console.WriteLine("ここからは Excel で開いた状態で試します。");
@@ -124,14 +131,52 @@ await Step("10 Excel で開いているとき: サーバー上のブックに書
 Ask("Excel の画面に J 列の新しい値と表の行が出ましたか（はい／いいえ／分からない）", "10 の画面への反映");
 await Step("11 Excel で開いているとき: ファイルごと編集して保存", async () =>
 {
-    await file.EditAsync(e => e.GetSheet("Sheet1").GetRange("K1").Value = "ファイルごと");
+    try
+    {
+        await file.EditAsync(e => e.GetSheet("Sheet1").GetRange("K1").Value = "ファイルごと");
+    }
+    catch (SharePointLockedException)
+    {
+        return await Cells(file, "K1") == "" ? "ロックされていて、何も保存しない" : throw new InvalidOperationException("ロックの例外なのに保存された");
+    }
     return await Cells(file, "K1");
 });
 Ask("Excel の画面はどうなりましたか（K1 が出た／再読み込みを求められた／変わらない など）", "11 の画面");
-Ask("Excel で A10 に「手入力」と入れ、保存されるまで待ってから Enter");
-await Step("12 手入力が残っているか", () => Cells(file, "A10", "K1"));
+Ask("Excel で A10 に「手入力」と入れて確定し、画面上部のファイル名の横が「保存済み」になってから Enter");
+await Step("12 手入力がファイルに出るか", async () =>
+{
+    for (var time = Stopwatch.StartNew(); time.Elapsed < TimeSpan.FromSeconds(90); await Task.Delay(3000))
+    {
+        if (await Cells(file, "A10") != "") return $"{time.Elapsed.TotalSeconds:N0} 秒";
+    }
+    throw new InvalidOperationException("90 秒たっても A10 が空のまま");
+});
 Ask("Excel を閉じて Enter");
+await Step("13 Excel を閉じた後にファイルごと編集して保存", async () =>
+{
+    var time = Stopwatch.StartNew();
+    await RetryAsync(() => file.EditAsync(e => e.GetSheet("Sheet1").GetRange("M1").Value = "閉じた後"), TimeSpan.FromMinutes(5));
+    var waited = time.Elapsed.TotalSeconds;
+    var cells = await Cells(file, "A10", "M1");
+    if (cells.StartsWith(',')) throw new InvalidOperationException("手入力が消えた、または保存されていない");
+    return $"{cells}、保存まで {waited:N0} 秒";
+});
 Finish();
+
+static async Task RetryAsync(Func<Task> action, TimeSpan limit)
+{
+    for (var time = Stopwatch.StartNew(); ;)
+    {
+        try
+        {
+            await action();
+            return;
+        }
+        catch (SharePointLockedException) when (time.Elapsed < limit)
+        {
+        }
+    }
+}
 
 async Task<string> LiveAsync()
 {

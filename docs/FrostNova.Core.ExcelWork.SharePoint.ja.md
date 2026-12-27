@@ -3,8 +3,9 @@
 SharePoint と OneDrive for Business にあるブックを、Microsoft Graph を通して編集します。
 [FrostNova.Core.ExcelWork.OpenXml](FrostNova.Core.ExcelWork.OpenXml.ja.md) を使っています。[English](FrostNova.Core.ExcelWork.SharePoint.md)
 
-> **本物の SharePoint ではまだ試していません。** Microsoft Graph の公開仕様に沿って作り、疑似サーバーでテストしています。
-> 実際のサイトでの確認には `Sample/FrostNova.Core.ExcelWork.SharePoint.Check` を使います。
+> **本物の SharePoint 1 か所で確認しました**（2026 年 12 月）。作成、編集、変更の衝突、20 MB を超えるファイル、チェックアウト、
+> デスクトップ版の Excel で開いている間のセルの書き込みは動きました。Excel で開いている間は、ファイルごとの保存を SharePoint が
+> 受け付けませんでした。自分のサイトで確認するには `Sample/FrostNova.Core.ExcelWork.SharePoint.Check` を使います。
 
 ```csharp
 using FrostNova.Core.ExcelWork;
@@ -25,7 +26,7 @@ await file.EditAsync(excel =>
 | --- | --- | --- |
 | しくみ | ファイルを読み、手元で編集し、新しい版として保存 | サーバー上の Excel がセルだけを変更 |
 | できること | OpenXml パッケージのすべて（テンプレート、グラフ、テーブル、PDF など） | セルの読み書き、テーブルへの行の追加 |
-| 他の人が開いているとき | ロックされることがあり、その間は待つ。`LockTimeout` を過ぎると例外 | このための方法 |
+| 他の人が開いているとき | ロックされる前提。解除を待ち、`LockTimeout` を過ぎると保存せずに例外 | このための方法 |
 | サインイン | 人でもアプリでも可 | 人のみ |
 
 Excel の共同編集のように、1 文字ごとに変更を合わせるものではありません。左の方法はファイルを丸ごと置き換えますが、
@@ -115,7 +116,7 @@ var cells = await live.ReadAsync("Report", "A1:C10");
 | 例外 | 意味 |
 | --- | --- |
 | `SharePointConflictException` | 他の人が変更した、または同じ名前のファイルがある。何も保存していません。 |
-| `SharePointLockedException` | ロックまたはチェックアウトされている。何も保存していません。 |
+| `SharePointLockedException` | Excel で開かれているなどでロックされているか、チェックアウトされている。何も保存していません。後でやり直すか、`OpenLiveAsync` でセルに書き込みます。 |
 | `SharePointException` | そのほか。`StatusCode` と `Code` を持ちます。 |
 
 `IsOutcomeUnknown` が true のときは、変更できたかどうか分からない時点で通信が切れています。二重に変更するおそれがあるので、
