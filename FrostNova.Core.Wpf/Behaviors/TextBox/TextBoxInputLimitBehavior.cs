@@ -35,6 +35,9 @@ namespace FrostNova.Core.Wpf.Behaviors
         private bool _isImeComposing;
         private bool _isImeDisabledByBehavior;
 
+        // The IME as it was before this behavior switched it on.
+        private (InputMethodState State, ImeConversionModeValues Mode)? _imeBefore;
+
         // The last text accepted while editing. Rejected edits return to this text.
         private string _lastAcceptedText = string.Empty;
 
@@ -54,6 +57,7 @@ namespace FrostNova.Core.Wpf.Behaviors
             AssociatedObject.PreviewTextInput += OnPreviewTextInput;
             AssociatedObject.TextChanged += OnTextChanged;
             AssociatedObject.GotKeyboardFocus += OnGotKeyboardFocus;
+            AssociatedObject.LostKeyboardFocus += OnLostKeyboardFocus;
             AssociatedObject.LostFocus += OnLostFocus;
             DataObject.AddPastingHandler(AssociatedObject, OnPaste);
             TextCompositionManager.AddPreviewTextInputStartHandler(AssociatedObject, OnTextInputStart);
@@ -71,11 +75,13 @@ namespace FrostNova.Core.Wpf.Behaviors
             AssociatedObject.PreviewTextInput -= OnPreviewTextInput;
             AssociatedObject.TextChanged -= OnTextChanged;
             AssociatedObject.GotKeyboardFocus -= OnGotKeyboardFocus;
+            AssociatedObject.LostKeyboardFocus -= OnLostKeyboardFocus;
             AssociatedObject.LostFocus -= OnLostFocus;
             DataObject.RemovePastingHandler(AssociatedObject, OnPaste);
             TextCompositionManager.RemovePreviewTextInputStartHandler(AssociatedObject, OnTextInputStart);
             TextCompositionManager.RemovePreviewTextInputUpdateHandler(AssociatedObject, OnTextInputUpdate);
             TextCompositionManager.RemovePreviewTextInputHandler(AssociatedObject, OnTextInputCompleted);
+            TurnBackIme();
             RestoreIme(AssociatedObject);
 
             base.OnDetaching();
@@ -183,14 +189,23 @@ namespace FrostNova.Core.Wpf.Behaviors
                 e.DataObject = new DataObject(DataFormats.UnicodeText, text);
         }
 
-        private void OnGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+        private void OnGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => UpdateIme();
+
+        private void OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e) => TurnBackIme();
+
+        /// <summary>Sets the IME up for the format and the allowed characters. Call while the text box has the focus.</summary>
+        internal void UpdateIme()
         {
             // Numbers and dates consist of ASCII characters only. Rewriting text during a composition breaks the IME.
             if (TextBoxInput.GetFormatType(AssociatedObject) == InputFormatType.None)
             {
                 RestoreIme(AssociatedObject);
+                TurnOnIme(AssociatedObject);
+                return;
             }
-            else if (InputMethod.GetIsInputMethodEnabled(AssociatedObject))
+
+            TurnBackIme();
+            if (InputMethod.GetIsInputMethodEnabled(AssociatedObject))
             {
                 InputMethod.SetIsInputMethodEnabled(AssociatedObject, false);
                 _isImeDisabledByBehavior = true;
@@ -305,7 +320,8 @@ namespace FrostNova.Core.Wpf.Behaviors
                 TextBoxInput.GetUseSeparator(tb),
                 GetTextCulture(tb),
                 TextBoxInput.GetMinimum(tb),
-                TextBoxInput.GetMaximum(tb));
+                TextBoxInput.GetMaximum(tb),
+                TextBoxInput.GetNumberFormat(tb));
         }
 
         private static CharacterInputRule CreateCharacterRule(TextBox tb)
@@ -423,6 +439,52 @@ namespace FrostNova.Core.Wpf.Behaviors
 
             InputMethod.SetIsInputMethodEnabled(tb, true);
             _isImeDisabledByBehavior = false;
+        }
+
+        /// <summary>
+        /// Switches the IME on when letters are not allowed but Japanese is. Every key would be rejected otherwise.
+        /// </summary>
+        private void TurnOnIme(TextBox tb)
+        {
+            if (GetImeMode(TextBoxInput.GetAllowedCharTypes(tb)) is not { } mode
+                || !InputMethod.GetIsInputMethodEnabled(tb)
+                || InputMethod.GetPreferredImeState(tb) != InputMethodState.DoNotCare)
+            {
+                TurnBackIme();
+                return;
+            }
+
+            var ime = InputMethod.Current;
+            _imeBefore ??= (ime.ImeState, ime.ImeConversionMode);
+
+            // Keep how the user types kana: with romaji or with the kana keys.
+            ime.ImeState = InputMethodState.On;
+            ime.ImeConversionMode = mode | (ime.ImeConversionMode & ImeConversionModeValues.Roman);
+        }
+
+        /// <summary>Leaves the IME to the next control as it was found.</summary>
+        private void TurnBackIme()
+        {
+            if (_imeBefore is not { } before)
+                return;
+
+            _imeBefore = null;
+            InputMethod.Current.ImeConversionMode = before.Mode;
+            InputMethod.Current.ImeState = before.State;
+        }
+
+        /// <summary>Gets the mode that types the allowed characters, or null when the IME is not needed for them.</summary>
+        internal static ImeConversionModeValues? GetImeMode(AllowedCharTypes types)
+        {
+            if ((types & AllowedCharTypes.Alpha) != 0)
+                return null;
+            if ((types & (AllowedCharTypes.Hiragana | AllowedCharTypes.FullWidth)) != 0)
+                return ImeConversionModeValues.Native | ImeConversionModeValues.FullShape;
+            if ((types & AllowedCharTypes.Katakana) != 0)
+                return ImeConversionModeValues.Native | ImeConversionModeValues.Katakana | ImeConversionModeValues.FullShape;
+            if ((types & AllowedCharTypes.HalfKana) != 0)
+                return ImeConversionModeValues.Native | ImeConversionModeValues.Katakana;
+            return null;
         }
 
         private void OnTextInputStart(object sender, TextCompositionEventArgs e) => _isImeComposing = true;

@@ -19,7 +19,7 @@ namespace FrostNova.Core.Wpf.Controls
         Error
     }
 
-    /// <summary>Shows short messages in a corner of a window. They disappear by themselves and do not take the focus.</summary>
+    /// <summary>Shows short messages in a corner of a window. They disappear by themselves or when clicked, and do not take the focus.</summary>
     public static class Toast
     {
         /// <summary>How long a message is shown when no duration is given.</summary>
@@ -123,6 +123,21 @@ namespace FrostNova.Core.Wpf.Controls
             if (completed != null) fade.Completed += (_, _) => completed();
             _offset.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(offset, time) { EasingFunction = new QuadraticEase() });
             BeginAnimation(OpacityProperty, fade);
+        }
+
+        // どこを押しても閉じる。× は小さく、狙わないと押せないため
+        protected override void OnMouseLeftButtonDown(MouseButtonEventArgs e)
+        {
+            base.OnMouseLeftButtonDown(e);
+            // 後ろの部品まで押したことにならないようにする
+            e.Handled = true;
+        }
+
+        protected override void OnMouseLeftButtonUp(MouseButtonEventArgs e)
+        {
+            base.OnMouseLeftButtonUp(e);
+            e.Handled = true;
+            Close();
         }
 
         // 読んでいる間は消さない

@@ -8,5 +8,5 @@ namespace FrostNova.Core.Wpf.Models.DataGrdExtCols;
 
 public enum ColumnType
 {
-    text, comboBox, checkBox, numeric, date, button
+    text, comboBox, checkBox, numeric, date, button, time, textButton
 }

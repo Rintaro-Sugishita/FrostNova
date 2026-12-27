@@ -13,8 +13,10 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
     Title="MainWindow"
-    Width="800"
-    Height="450"
+    Width="1000"
+    Height="700"
+    Background="{DynamicResource FrostNova.Brush.Surface}"
+    Foreground="{DynamicResource FrostNova.Brush.Text}"
     mc:Ignorable="d">
     <Window.DataContext>
         <local:MainWindowViewModel />
@@ -25,7 +27,10 @@
         <sys:TimeSpan x:Key="minValueSource">00:00:00</sys:TimeSpan>
         <sys:TimeSpan x:Key="maxValueSource">24:00:00</sys:TimeSpan>
     </Window.Resources>
-    <Grid>
+    <DockPanel>
+        <!-- 明暗を見比べるための切り替え。起動時は Windows の設定に合わせる -->
+        <ctrls:ToggleSwitch x:Name="darkSwitch" DockPanel.Dock="Top" Margin="8" HorizontalAlignment="Left"
+                            Content="ダークモード" Checked="OnDarkSwitched" Unchecked="OnDarkSwitched" />
         <TabControl>
             <TabItem Header="Time">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -185,6 +190,8 @@
                         att:TextBoxInput.DateTimeFormat="{Binding ElementName=dateCombo, Path=SelectedValue}"
                         att:TextBoxInput.AllowedCharTypes="{Binding TestCharType}"
                         behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
+                        Margin="0,0,12,0"
+                        VerticalAlignment="Top"
                         >
                         
                     </TextBox>
@@ -372,6 +379,12 @@ att:DataGridEx.SaveKey="a1"
                     </Grid>
                 </Grid>
             </TabItem>
+            <TabItem Header="DataGrid3">
+                <local:DataGrid3View />
+            </TabItem>
+            <TabItem Header="Fields">
+                <local:FieldsView />
+            </TabItem>
             <TabItem Header="messagebox">
                 <StackPanel>
                     <StackPanel.Resources>
@@ -398,5 +411,5 @@ att:DataGridEx.SaveKey="a1"
             </TabItem>
         </TabControl>
 
-    </Grid>
+    </DockPanel>
 </Window>

@@ -156,6 +156,7 @@ namespace FrostNova.Core.Wpf.Controls.Sample
                     ColumnType.text => (newCol.UniqueKey, string.Empty),
                     ColumnType.checkBox => (newCol.UniqueKey, false),
                     ColumnType.date => (newCol.UniqueKey, DateTime.Today),
+                    ColumnType.time => (newCol.UniqueKey, new TimeSpan(9, 30, 0)),
                     ColumnType.comboBox => (newCol.UniqueKey, newCol.Options.First().Value),
                     ColumnType.numeric => (newCol.UniqueKey, 0m),
                     ColumnType.button => (newCol.UniqueKey, string.Empty),

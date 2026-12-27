@@ -4,7 +4,7 @@ using System.Windows.Controls;
 
 namespace FrostNova.Core.Wpf.Controls.Sample;
 
-/// <summary>Shows ToggleSwitch, SegmentedControl, SearchComboBox, TagBox, MultiCalendar, MultiDatePicker, Toast and BusyOverlay.</summary>
+/// <summary>Shows ToggleSwitch, SegmentedControl, SearchComboBox, ButtonTextBox, TagBox, MultiCalendar, MultiDatePicker, Toast and BusyOverlay.</summary>
 public partial class NewControlsView : UserControl
 {
     public NewControlsView()
@@ -22,6 +22,8 @@ public partial class NewControlsView : UserControl
         multiDatesText.Text = string.Join("、", (multiDates.SelectedDates ?? []).Select(d => d.ToString("M/d")));
         rangeText.Text = $"{range.RangeStart:yyyy/M/d} ～ {range.RangeEnd:yyyy/M/d}";
     }
+
+    private void OnFolderClick(object sender, RoutedEventArgs e) => ((ButtonTextBox)sender).Text = $"{DateTime.Now:HH:mm:ss} に選択";
 
     private void OnToastClick(object sender, RoutedEventArgs e)
     {

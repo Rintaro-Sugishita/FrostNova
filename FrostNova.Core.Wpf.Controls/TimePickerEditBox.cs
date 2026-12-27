@@ -98,7 +98,10 @@ namespace FrostNova.Core.Wpf.Controls
             e.Handled = true;
         }
 
-        /// <summary>Accepts the edited text. Text that is not a time goes back to the current value.</summary>
+        /// <summary>
+        /// Accepts the edited text. No text clears the value, unless the bound property always has one.
+        /// Then, as with text that is not a time, the current value comes back.
+        /// </summary>
         private void CommitText()
         {
             if (_textBox == null
@@ -106,9 +109,22 @@ namespace FrostNova.Core.Wpf.Controls
                 return;
 
             // Text that was not edited is not written back, because it may show less than the value, such as no seconds.
-            if (expression.IsDirty) expression.UpdateSource();
+            if (expression.IsDirty)
+            {
+                if (string.IsNullOrWhiteSpace(_textBox.Text))
+                {
+                    if (GetSourceType() is not { IsValueType: true } type || Nullable.GetUnderlyingType(type) != null) TimeValue = null;
+                }
+                // A TimeSpan put through CoerceTimeValue reaches the binding without the date, so add the date here.
+                else if (IsPartsDateTime && TimeSpan.TryParse(_textBox.Text, out var time))
+                    TimeValue = ((TimeValue as DateTime?)?.Date ?? DateTime.Today).Add(time);
+                else expression.UpdateSource();
+            }
             expression.UpdateTarget();
         }
+
+        /// <summary>The type of the property TimeValue is bound to, or null when it is not known, such as with an indexer.</summary>
+        internal Type? GetSourceType() => FieldParts.FindSourceType(this, TimeValueProperty);
 
         #endregion
 

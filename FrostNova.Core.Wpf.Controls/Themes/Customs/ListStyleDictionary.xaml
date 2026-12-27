@@ -87,6 +87,9 @@
 
     <Style x:Key="FrostNovaTabItemStyle" TargetType="{x:Type TabItem}">
         <Setter Property="OverridesDefaultStyle" Value="True"/>
+        <!-- TabControl はこの値でタブの中身を並べる。指定しないと既定の左上寄せになり、中身が縮む -->
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
         <Setter Property="Background" Value="Transparent"/>
         <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.TextSub}"/>
         <Setter Property="Padding" Value="12,6"/>

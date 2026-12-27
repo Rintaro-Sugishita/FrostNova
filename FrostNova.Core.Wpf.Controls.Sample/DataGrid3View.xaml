@@ -1,0 +1,27 @@
+<UserControl
+    x:Class="FrostNova.Core.Wpf.Controls.Sample.DataGrid3View"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
+    xmlns:behaviors="clr-namespace:FrostNova.Core.Wpf.Behaviors;assembly=FrostNova.Core.Wpf"
+    xmlns:i="http://schemas.microsoft.com/xaml/behaviors">
+    <DockPanel Margin="8">
+        <StackPanel Margin="0,0,0,8" DockPanel.Dock="Top" Orientation="Horizontal">
+            <CheckBox x:Name="alwaysEdit" VerticalAlignment="Center" Content="AlwaysEdit" />
+            <CheckBox x:Name="readOnly" Margin="16,0,0,0" VerticalAlignment="Center" Content="読み取り専用" />
+            <CheckBox x:Name="manyRows" Margin="16,0,0,0" VerticalAlignment="Center" Click="OnManyRowsClick" Content="1万行" />
+            <TextBlock x:Name="message" Margin="24,0,0,0" VerticalAlignment="Center" Text="textButton のボタンを押すと、その行の文字が変わります" />
+        </StackPanel>
+        <DataGrid
+            x:Name="grid"
+            att:DataGridEx.ExtColumnInsertIndex="0"
+            att:DataGridEx.IsEditOnEnter="{Binding IsChecked, ElementName=alwaysEdit}"
+            AutoGenerateColumns="False"
+            CanUserAddRows="False"
+            IsReadOnly="{Binding IsChecked, ElementName=readOnly}">
+            <i:Interaction.Behaviors>
+                <behaviors:DataGridRowNumberDisplayBehavior />
+            </i:Interaction.Behaviors>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

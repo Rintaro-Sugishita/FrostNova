@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
                     xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls">
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
@@ -51,8 +52,8 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}">
                         <Grid>
-                            <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない -->
-                            <Border Height="24"/>
+                            <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない(Viewbox が縮んで場所を譲る) -->
+                            <Viewbox x:Name="usualHeight" Stretch="Fill" StretchDirection="DownOnly"><Border Width="1" Height="24"/></Viewbox>
                             <ToggleButton x:Name="PART_Button" Margin="1" FocusVisualStyle="{x:Null}"
                                           IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                                           AutomationProperties.Name="{TemplateBinding AutomationProperties.Name}"
@@ -62,10 +63,10 @@
                                     <ColumnDefinition/>
                                     <ColumnDefinition Width="24"/>
                                 </Grid.ColumnDefinitions>
-                                <ContentPresenter x:Name="selected" Margin="7,0,2,0" VerticalAlignment="Center"
+                                <ContentPresenter x:Name="selected" Margin="6,0,2,0" VerticalAlignment="Center"
                                                   Content="{TemplateBinding SelectedItem}"
                                                   ContentTemplate="{TemplateBinding ActualItemTemplate}"/>
-                                <TextBlock x:Name="placeholder" Margin="7,0,2,0" VerticalAlignment="Center" Visibility="Collapsed"
+                                <TextBlock x:Name="placeholder" Margin="6,0,2,0" VerticalAlignment="Center" Visibility="Collapsed"
                                            Text="{TemplateBinding Placeholder}" TextTrimming="CharacterEllipsis"
                                            Foreground="{DynamicResource FrostNova.Brush.PlaceholderText}"/>
                                 <Path Grid.Column="1" Style="{StaticResource commonChevronDownStyle}"/>
@@ -119,6 +120,19 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <!-- 表のセルでは文字の高さに合わせる。置くだけで行が高くならないようにするため -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="att:DataGridEx.IsInCell" Value="True"/>
+                                <Condition Property="BorderThickness" Value="0"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="usualHeight" Property="Visibility" Value="Collapsed"/>
+                        </MultiTrigger>
+                        <!-- 枠なしは表のセルに置くとき。文字の左位置を文字の列と揃える -->
+                        <Trigger Property="BorderThickness" Value="0">
+                            <Setter TargetName="selected" Property="Margin" Value="2,0,2,0"/>
+                            <Setter TargetName="placeholder" Property="Margin" Value="2,0,2,0"/>
+                        </Trigger>
                         <Trigger Property="SelectedItem" Value="{x:Null}">
                             <Setter TargetName="placeholder" Property="Visibility" Value="Visible"/>
                             <Setter TargetName="selected" Property="Visibility" Value="Collapsed"/>

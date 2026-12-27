@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
                     xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls">
     <ResourceDictionary.MergedDictionaries>
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/CommonStyle.xaml" />
@@ -166,8 +167,8 @@
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}">
                         <Grid>
-                            <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない -->
-                            <Border Height="22"/>
+                            <!-- 高さを指定しないときの高さ。指定した高さがこれより低くても中身を押し出さない(Viewbox が縮んで場所を譲る) -->
+                            <Viewbox x:Name="usualHeight" Stretch="Fill" StretchDirection="DownOnly"><Border Width="1" Height="22"/></Viewbox>
                             <ToggleButton x:Name="toggle" Focusable="False" ClickMode="Press" Margin="1"
                                           IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                                           Style="{StaticResource commonFlatButtonStyle}"/>
@@ -180,7 +181,7 @@
                                               ContentStringFormat="{TemplateBinding SelectionBoxItemStringFormat}"
                                               ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}"
                                               ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
-                            <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="1,1,24,1"
+                            <TextBox x:Name="PART_EditableTextBox" Visibility="Collapsed" Margin="0,1,24,1"
                                      Style="{StaticResource commonInnerTextBoxStyle}"
                                      Foreground="{TemplateBinding Foreground}"
                                      IsReadOnly="{TemplateBinding IsReadOnly}"/>
@@ -200,8 +201,16 @@
                         </Grid>
                     </Border>
                     <ControlTemplate.Triggers>
+                        <!-- 表のセルでは文字の高さに合わせる。置くだけで行が高くならないようにするため -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="att:DataGridEx.IsInCell" Value="True"/>
+                                <Condition Property="BorderThickness" Value="0"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="usualHeight" Property="Visibility" Value="Collapsed"/>
+                        </MultiTrigger>
                         <Trigger Property="IsEditable" Value="False">
-                            <Setter TargetName="content" Property="Margin" Value="7,2,24,2"/>
+                            <Setter TargetName="content" Property="Margin" Value="6,2,24,2"/>
                         </Trigger>
                         <Trigger Property="IsEditable" Value="True">
                             <Setter Property="IsTabStop" Value="False"/>
@@ -210,6 +219,22 @@
                             <Setter TargetName="toggle" Property="HorizontalAlignment" Value="Right"/>
                             <Setter TargetName="toggle" Property="Width" Value="22"/>
                         </Trigger>
+                        <!-- 枠なしは表のセルなどに詰めて置くとき。上下の余白もなくして、低い行でも文字が欠けないようにする。
+                             左は表示中のセルの文字と同じ位置にして、編集に入っても文字が動かないようにする -->
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="BorderThickness" Value="0"/>
+                                <Condition Property="IsEditable" Value="False"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="content" Property="Margin" Value="2,0,24,0"/>
+                        </MultiTrigger>
+                        <MultiTrigger>
+                            <MultiTrigger.Conditions>
+                                <Condition Property="BorderThickness" Value="0"/>
+                                <Condition Property="IsEditable" Value="True"/>
+                            </MultiTrigger.Conditions>
+                            <Setter TargetName="PART_EditableTextBox" Property="Margin" Value="-4,0,24,0"/>
+                        </MultiTrigger>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlHoverBorder}"/>
                         </Trigger>

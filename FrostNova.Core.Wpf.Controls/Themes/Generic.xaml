@@ -20,6 +20,8 @@
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/BusyOverlayStyle.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/MultiCalendarStyle.xaml" />
         <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/MultiDatePickerStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/ButtonTextBoxStyle.xaml" />
+        <ResourceDictionary Source="/FrostNova.Core.Wpf.Controls;component/Themes/DateTimeBoxStyle.xaml" />
     </ResourceDictionary.MergedDictionaries>
     
     <!--<Style TargetType="{x:Type local:CustomControl1}">
@@ -69,4 +71,6 @@
     <Style TargetType="{x:Type local:MultiCalendarDay}" BasedOn="{StaticResource defaultMultiCalendarDayStyle}" />
     <Style TargetType="{x:Type local:MultiCalendar}" BasedOn="{StaticResource defaultMultiCalendarStyle}" />
     <Style TargetType="{x:Type local:MultiDatePicker}" BasedOn="{StaticResource defaultMultiDatePickerStyle}" />
+    <Style TargetType="{x:Type local:ButtonTextBox}" BasedOn="{StaticResource defaultButtonTextBoxStyle}" />
+    <Style TargetType="{x:Type local:DateTimeBox}" BasedOn="{StaticResource defaultDateTimeBoxStyle}" />
 </ResourceDictionary>

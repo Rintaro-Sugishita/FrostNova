@@ -14,6 +14,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using CommunityToolkit.Mvvm.Input;
 using FrostNova.Core.Wpf.Models.DataGrdExtCols;
+using FrostNova.Core.Wpf.Controls;
 using FrostNova.Core.Wpf.VisualHelpers;
 
 namespace FrostNova.Core.Wpf.AttachedProperties
@@ -44,6 +45,67 @@ namespace FrostNova.Core.Wpf.AttachedProperties
         }
 
 
+
+        /// <summary>
+        /// Whether the standard text, check box and combo box columns use the styles the application gives those
+        /// controls. Columns that set a style themselves keep it. The FrostNova DataGrid style turns this on.
+        /// </summary>
+        public static readonly DependencyProperty UseAppColumnStylesProperty =
+            DependencyProperty.RegisterAttached(
+                "UseAppColumnStyles",
+                typeof(bool),
+                typeof(DataGridEx),
+                new PropertyMetadata(false, OnUseAppColumnStylesChanged));
+
+        public static bool GetUseAppColumnStyles(DataGrid element) => (bool)element.GetValue(UseAppColumnStylesProperty);
+
+        public static void SetUseAppColumnStyles(DataGrid element, bool value) => element.SetValue(UseAppColumnStylesProperty, value);
+
+        private static void OnUseAppColumnStylesChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (d is DataGrid dataGrid && e.NewValue is true) StandardColumnStyles.Attach(dataGrid);
+        }
+
+        /// <summary>
+        /// Whether the element is in a cell. The FrostNova cell style sets it, and it is inherited. The input controls
+        /// then give up their usual height when they have no border, so that they do not make the row higher.
+        /// </summary>
+        public static readonly DependencyProperty IsInCellProperty =
+            DependencyProperty.RegisterAttached(
+                "IsInCell",
+                typeof(bool),
+                typeof(DataGridEx),
+                new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.Inherits));
+
+        public static bool GetIsInCell(DependencyObject element) => (bool)element.GetValue(IsInCellProperty);
+
+        public static void SetIsInCell(DependencyObject element, bool value) => element.SetValue(IsInCellProperty, value);
+
+        /// <summary>
+        /// Marks what looks like a button in a cell that is not edited. Pressing it enters edit mode and presses the real one.
+        /// </summary>
+        public static readonly DependencyProperty IsCellButtonProperty =
+            DependencyProperty.RegisterAttached("IsCellButton", typeof(bool), typeof(DataGridEx), new PropertyMetadata(false));
+
+        public static bool GetIsCellButton(DependencyObject element) => (bool)element.GetValue(IsCellButtonProperty);
+
+        public static void SetIsCellButton(DependencyObject element, bool value) => element.SetValue(IsCellButtonProperty, value);
+
+        /// <summary>
+        /// Makes the extension columns that need controls of another assembly. The FrostNova grid style sets it.
+        /// Without it, those columns are plain text columns.
+        /// </summary>
+        public static readonly DependencyProperty ColumnFactoryProperty =
+            DependencyProperty.RegisterAttached("ColumnFactory", typeof(IExtensionColumnFactory), typeof(DataGridEx), new PropertyMetadata(null, (d, _) =>
+            {
+                // 列はスタイルが当たる前に作られることがある。作り直しが要る種類があるときだけ作り直す
+                if (d is DataGrid grid && GetExtColumns(grid) is { } columns && columns.Any(x => x.Type is ColumnType.time or ColumnType.textButton || !string.IsNullOrEmpty(x.FieldKey)))
+                    RebuildColumns(grid, columns);
+            }));
+
+        public static IExtensionColumnFactory? GetColumnFactory(DataGrid element) => (IExtensionColumnFactory?)element.GetValue(ColumnFactoryProperty);
+
+        public static void SetColumnFactory(DataGrid element, IExtensionColumnFactory? value) => element.SetValue(ColumnFactoryProperty, value);
 
         public static readonly DependencyProperty SelectedItemsProperty =
                     DependencyProperty.RegisterAttached(
@@ -217,15 +279,13 @@ namespace FrostNova.Core.Wpf.AttachedProperties
             var insertIndex = GetExtColumnInsertIndex(dataGrid)?? (Math.Max( 0,  dataGrid.Columns.Count-1));
             foreach (var info in config)
             {
-                DataGridColumn newCol = info.Type switch
+                DataGridColumn newCol = GetColumnFactory(dataGrid)?.Create(info, CreateBinding(dataGrid, info.UniqueKey)) ?? info.Type switch
                 {
-                    ColumnType.checkBox => new DataGridCheckBoxColumn
+                    ColumnType.checkBox => new ExtensionCheckBoxColumn
                     {
-                        Binding = CreateBinding(dataGrid, info.UniqueKey),
-                        ElementStyle = CreateCenterCheckBoxStyle(),
-                        EditingElementStyle = CreateCenterCheckBoxStyle()
+                        Binding = CreateBinding(dataGrid, info.UniqueKey)
                     },
-                    ColumnType.comboBox => new DataGridComboBoxColumn
+                    ColumnType.comboBox => new ExtensionComboBoxColumn
                     {
                         SelectedValueBinding = CreateBinding(dataGrid, info.UniqueKey),
                         SelectedValuePath = "Value",
@@ -233,37 +293,36 @@ namespace FrostNova.Core.Wpf.AttachedProperties
                         ItemsSource = info.Options
                     },
 
-                    ColumnType.numeric => new DataGridTextColumn
+                    ColumnType.numeric => new ExtensionTextColumn
                     {
                         Binding = CreateBinding(dataGrid, info.UniqueKey),
                         ElementStyle = CreateRightAlignedStyle(), // 数値なので右寄せ
-                        EditingElementStyle = CreateRightAlignedTextBoxStyle()
+                        EditingAlignment = TextAlignment.Right
 
                     },
-                    ColumnType.date => new DataGridTemplateColumn
-                    {
-                        CellTemplate = CreateDatePickerTemplate(dataGrid, info.UniqueKey),
-                        CellEditingTemplate = CreateDatePickerTemplate(dataGrid, info.UniqueKey)
-                    },
+                    ColumnType.date => new DataGridDateColumn { Binding = CreateBinding(dataGrid, info.UniqueKey) },
                     ColumnType.button => CreateButtonColumn(info),
 
-                    _ => new DataGridTextColumn
+                    _ => new ExtensionTextColumn
                     {
                         Binding = CreateBinding(dataGrid, info.UniqueKey)
                     }
                 };
 
-                newCol.IsReadOnly = info.IsReadOnly;
+                // false を入れると、表全体の IsReadOnly が列とセルに伝わらなくなる
+                if (info.IsReadOnly) newCol.IsReadOnly = true;
                 newCol.Visibility = info.Visibility;
                 newCol.CanUserSort = info.CanUserSort;
 
+                bool isField = !string.IsNullOrEmpty(info.FieldKey); // 指定のない見出しと幅は、項目の定義のものを残す
+
                 // 幅の設定 (文字列からDataGridLengthへの変換)
                 var converter = new DataGridLengthConverter();
-                if (converter.ConvertFromString(info.Width) is DataGridLength length)
+                if (!(isField && info.Width == "Auto") && converter.ConvertFromString(info.Width) is DataGridLength length)
                 {
                     newCol.Width = length;
                 }
-                newCol.Header = info.HeaderText;
+                if (!isField || info.HeaderText != "") newCol.Header = info.HeaderText;
                 newCol.SetValue(DataGridColumnEx.IsGeneratedProperty, true); // 削除用目印をセット
                 newCol.SetValue(DataGridColumnEx.KeyProperty, info.UniqueKey); // 幅保存ビヘイビアが識別できるようにKeyをセット
                 dataGrid.Columns.Insert(insertIndex, newCol);
@@ -285,58 +344,23 @@ namespace FrostNova.Core.Wpf.AttachedProperties
         // 数値用の右寄せスタイル
         private static Style CreateRightAlignedStyle()
         {
-            var style = new Style(typeof(TextBlock));
+            // 標準の余白を引き継ぐ。編集中の TextBox と文字の位置が揃う
+            var style = new Style(typeof(TextBlock), DataGridTextColumn.DefaultElementStyle);
             style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty, TextAlignment.Right));
             return style;
         }
-        private static Style CreateRightAlignedTextBoxStyle()
-        {
-            var style = new Style(typeof(TextBox));
-
-            style.Setters.Add(
-                new Setter(
-                    TextBox.TextAlignmentProperty,
-                    TextAlignment.Right));
-
-            return style;
-        }
-        /// <summary>
-        /// CheckBoxの中央寄せスタイル
-        /// </summary>
-        /// <returns></returns>
-        private static Style CreateCenterCheckBoxStyle()
-        {
-            var style = new Style(typeof(CheckBox));
-
-            style.Setters.Add(
-                new Setter(
-                    FrameworkElement.HorizontalAlignmentProperty,
-                    HorizontalAlignment.Center));
-
-            style.Setters.Add(
-                new Setter(
-                    FrameworkElement.VerticalAlignmentProperty,
-                    VerticalAlignment.Center));
-
-            return style;
-        }
-        // DatePickerのテンプレート生成
-        private static DataTemplate CreateDatePickerTemplate(DependencyObject datagrid, string key)
-        {
-            var bindingPath = datagrid.GetValue(ExtColumnBindingPathProperty);
-
-            var factory = new FrameworkElementFactory(typeof(DatePicker));
-            factory.SetBinding(DatePicker.SelectedDateProperty, new Binding($"{bindingPath}[{key}]") { UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
-            factory.SetValue(DatePicker.BorderThicknessProperty, new Thickness(0));
-            return new DataTemplate { VisualTree = factory };
-        }
-
         // ボタンのテンプレート生成
         private static DataGridColumn CreateButtonColumn(ExtensionColumnInfo info)
         {
             var template = new DataTemplate();
             var factory = new FrameworkElementFactory(typeof(Button));
             factory.SetValue(Button.ContentProperty, info.HeaderText);
+
+            // 枠線の分だけ文字の上下の空きを詰め、ボタンを置いても行が高くならないようにする
+            var text = new FrameworkElementFactory(typeof(AccessText));
+            text.SetBinding(AccessText.TextProperty, new Binding());
+            text.SetValue(FrameworkElement.MarginProperty, new Thickness(0, -1, 0, -1));
+            factory.SetValue(Button.ContentTemplateProperty, new DataTemplate { VisualTree = text });
 
             // info.Command が設定されていれば、それをボタンに結びつける
             if (info.Command != null)
