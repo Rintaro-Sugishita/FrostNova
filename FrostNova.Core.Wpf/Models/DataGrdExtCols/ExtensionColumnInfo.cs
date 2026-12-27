@@ -11,6 +11,16 @@ namespace FrostNova.Core.Wpf.Models.DataGrdExtCols;
 public class ExtensionColumnInfo
 {
     public string UniqueKey { get; set; } = string.Empty; // "ExtensionName.ItemKey"
+
+    /// <summary>
+    /// Key of a field of <see cref="Fields.FieldDictionary.Default"/>, which then decides the column instead of <see cref="Type"/> and
+    /// <see cref="Options"/>. <see cref="HeaderText"/> and <see cref="Width"/> replace those of the field when they are set.
+    /// </summary>
+    public string? FieldKey { get; set; }
+
+    /// <summary>The items of a <see cref="FieldKey"/> that is a choice, when its definition has none.</summary>
+    public System.Collections.IEnumerable? ItemsSource { get; set; }
+
     public string HeaderText { get; set; } = string.Empty;
     public ColumnType Type { get; set; }
     public bool IsReadOnly { get; set; } = false;

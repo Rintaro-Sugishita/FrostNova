@@ -35,6 +35,13 @@ namespace FrostNova.Core.Wpf.Controls
         /// <summary>Shown in a lighter color while there is no text.</summary>
         internal string? Placeholder { get; init; }
 
+        /// <summary>The alignment of the text, which has to be that of the input control.</summary>
+        public TextAlignment TextAlignment
+        {
+            get => _text.TextAlignment;
+            set => _text.TextAlignment = value;
+        }
+
         public string? Text
         {
             get => (string?)GetValue(TextProperty);

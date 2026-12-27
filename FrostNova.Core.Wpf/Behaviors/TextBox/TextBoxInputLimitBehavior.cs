@@ -320,7 +320,8 @@ namespace FrostNova.Core.Wpf.Behaviors
                 TextBoxInput.GetUseSeparator(tb),
                 GetTextCulture(tb),
                 TextBoxInput.GetMinimum(tb),
-                TextBoxInput.GetMaximum(tb));
+                TextBoxInput.GetMaximum(tb),
+                TextBoxInput.GetNumberFormat(tb));
         }
 
         private static CharacterInputRule CreateCharacterRule(TextBox tb)

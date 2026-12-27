@@ -80,4 +80,42 @@
             </Setter.Value>
         </Setter>
     </Style>
+
+    <!-- FieldInput の文字欄。ボタン付きの欄と同じ見た目にして、並べたときに揃える -->
+    <Style x:Key="{x:Static local:FieldInput.TextBoxStyleKey}" TargetType="{x:Type TextBox}">
+        <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Control}"/>
+        <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="CaretBrush" Value="{DynamicResource FrostNova.Brush.Text}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.InputBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+        <Setter Property="AllowDrop" Value="True"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type TextBox}">
+                    <Border x:Name="border" Style="{StaticResource commonInputBorderStyle}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}">
+                        <ScrollViewer x:Name="PART_ContentHost" Margin="4,0" Padding="0" Focusable="False" Background="Transparent"
+                                      HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
+                                      VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.ControlHoverBorder}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="border" Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter TargetName="border" Property="Opacity" Value="0.5"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
 </ResourceDictionary>

@@ -99,7 +99,7 @@ namespace FrostNova.Core.Wpf.AttachedProperties
             DependencyProperty.RegisterAttached("ColumnFactory", typeof(IExtensionColumnFactory), typeof(DataGridEx), new PropertyMetadata(null, (d, _) =>
             {
                 // 列はスタイルが当たる前に作られることがある。作り直しが要る種類があるときだけ作り直す
-                if (d is DataGrid grid && GetExtColumns(grid) is { } columns && columns.Any(x => x.Type is ColumnType.time or ColumnType.textButton))
+                if (d is DataGrid grid && GetExtColumns(grid) is { } columns && columns.Any(x => x.Type is ColumnType.time or ColumnType.textButton || !string.IsNullOrEmpty(x.FieldKey)))
                     RebuildColumns(grid, columns);
             }));
 
@@ -314,13 +314,15 @@ namespace FrostNova.Core.Wpf.AttachedProperties
                 newCol.Visibility = info.Visibility;
                 newCol.CanUserSort = info.CanUserSort;
 
+                bool isField = !string.IsNullOrEmpty(info.FieldKey); // 指定のない見出しと幅は、項目の定義のものを残す
+
                 // 幅の設定 (文字列からDataGridLengthへの変換)
                 var converter = new DataGridLengthConverter();
-                if (converter.ConvertFromString(info.Width) is DataGridLength length)
+                if (!(isField && info.Width == "Auto") && converter.ConvertFromString(info.Width) is DataGridLength length)
                 {
                     newCol.Width = length;
                 }
-                newCol.Header = info.HeaderText;
+                if (!isField || info.HeaderText != "") newCol.Header = info.HeaderText;
                 newCol.SetValue(DataGridColumnEx.IsGeneratedProperty, true); // 削除用目印をセット
                 newCol.SetValue(DataGridColumnEx.KeyProperty, info.UniqueKey); // 幅保存ビヘイビアが識別できるようにKeyをセット
                 dataGrid.Columns.Insert(insertIndex, newCol);

@@ -14,13 +14,14 @@ namespace FrostNova.Core.Wpf.InputValidation
         private readonly CultureInfo _culture;
         private readonly decimal? _minimum;
         private readonly decimal? _maximum;
+        private readonly string? _format;
 
         /// <summary>
         /// Creates a rule. Pass 0 as <paramref name="decimalDigits"/> to accept integers only. A limit that is null
-        /// does not apply.
+        /// does not apply. Without a <paramref name="format"/>, all decimal digits are shown.
         /// </summary>
         public NumberInputRule(int integerDigits, int decimalDigits, bool useSeparator, CultureInfo culture,
-            decimal? minimum = null, decimal? maximum = null)
+            decimal? minimum = null, decimal? maximum = null, string? format = null)
         {
             _integerDigits = Math.Max(0, integerDigits);
             _decimalDigits = Math.Max(0, decimalDigits);
@@ -28,6 +29,7 @@ namespace FrostNova.Core.Wpf.InputValidation
             _culture = culture;
             _minimum = minimum;
             _maximum = maximum;
+            _format = string.IsNullOrEmpty(format) ? null : format;
         }
 
         /// <summary>
@@ -78,7 +80,21 @@ namespace FrostNova.Core.Wpf.InputValidation
                        CultureInfo.InvariantCulture, out value);
         }
 
-        private string Format(decimal value) => value.ToString((_useSeparator ? "N" : "F") + _decimalDigits, _culture);
+        private string Format(decimal value) => value.ToString(_format ?? (_useSeparator ? "N" : "F") + _decimalDigits, _culture);
+
+        /// <summary>
+        /// Tells whether formatted numbers can be read as the same number. Otherwise the text shown could not be edited.
+        /// </summary>
+        public bool CanReadFormat()
+        {
+            const int precision = 28; // of decimal
+            int integers = Math.Min(_integerDigits, precision / 2), decimals = Math.Min(_decimalDigits, precision / 2);
+            decimal largest = decimal.Parse("0" + new string('9', integers), CultureInfo.InvariantCulture);
+            decimal fraction = decimals == 0 ? 0 : decimal.Parse("0." + new string('1', decimals), CultureInfo.InvariantCulture);
+            decimal[] samples = [0, Math.Min(1, largest), largest, largest + fraction, fraction];
+            return samples.Concat(_minimum >= 0 ? [] : samples.Select(x => -x))
+                .All(x => TryParse(Format(x), out var read) && read == x);
+        }
 
         /// <summary>
         /// Checks the text and builds a culture independent representation of it.

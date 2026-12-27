@@ -382,6 +382,9 @@ att:DataGridEx.SaveKey="a1"
             <TabItem Header="DataGrid3">
                 <local:DataGrid3View />
             </TabItem>
+            <TabItem Header="Fields">
+                <local:FieldsView />
+            </TabItem>
             <TabItem Header="messagebox">
                 <StackPanel>
                     <StackPanel.Resources>

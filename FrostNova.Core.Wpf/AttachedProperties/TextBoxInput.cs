@@ -150,6 +150,25 @@ namespace FrostNova.Core.Wpf.AttachedProperties
                 new PropertyMetadata(false));
 
 
+        /// <summary>Gets the format string of the finished number, or null.</summary>
+        public static string? GetNumberFormat(DependencyObject obj)
+            => (string?)obj.GetValue(NumberFormatProperty);
+
+        /// <summary>
+        /// Sets the format string of the finished number, such as <c>#,0.##</c>. It can have digits and separators only.
+        /// By default all decimal digits are shown.
+        /// </summary>
+        public static void SetNumberFormat(DependencyObject obj, string? value)
+            => obj.SetValue(NumberFormatProperty, value);
+
+        public static readonly DependencyProperty NumberFormatProperty =
+            DependencyProperty.RegisterAttached(
+                "NumberFormat",
+                typeof(string),
+                typeof(TextBoxInput),
+                new PropertyMetadata(null));
+
+
         /// <summary>Gets the smallest number allowed, or null when there is no lower limit.</summary>
         public static decimal? GetMinimum(DependencyObject obj)
             => (decimal?)obj.GetValue(MinimumProperty);

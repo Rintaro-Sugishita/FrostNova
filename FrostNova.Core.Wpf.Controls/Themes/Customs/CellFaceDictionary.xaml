@@ -35,13 +35,22 @@
         </DataTemplate.Triggers>
     </DataTemplate>
 
-    <!-- 列ごとの ButtonContent を DataContext に受け取る -->
+    <!-- 日付と時刻の両方を選べる欄 -->
+    <DataTemplate x:Key="FrostNova.Cell.DateTimeButton">
+        <StackPanel Orientation="Horizontal">
+            <ContentPresenter ContentTemplate="{StaticResource FrostNova.Cell.DateButton}"/>
+            <ContentPresenter ContentTemplate="{StaticResource FrostNova.Cell.TimeButton}"/>
+        </StackPanel>
+    </DataTemplate>
+
+    <!-- 列ごとの ButtonContent を DataContext に受け取る。ContentPresenter の DataContext は中身に変わるので、外の要素を通して引く -->
     <DataTemplate x:Key="FrostNova.Cell.TextButton">
         <Grid MinWidth="24" Margin="1,0" Background="Transparent">
             <Border x:Name="overlay" CornerRadius="3" Opacity="0" Background="{DynamicResource FrostNova.Brush.Text}"/>
             <ContentPresenter Margin="5,0" HorizontalAlignment="Center" VerticalAlignment="Center"
                               TextElement.Foreground="{DynamicResource FrostNova.Brush.TextSub}"
-                              Content="{Binding ButtonContent}" ContentTemplate="{Binding ButtonContentTemplate}"/>
+                              Content="{Binding DataContext.ButtonContent, ElementName=overlay}"
+                              ContentTemplate="{Binding DataContext.ButtonContentTemplate, ElementName=overlay}"/>
         </Grid>
         <DataTemplate.Triggers>
             <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="overlay" Property="Opacity" Value="0.1"/></Trigger>

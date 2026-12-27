@@ -106,6 +106,7 @@ Custom WPF controls with XAML template support.
 - `MultiDatePicker` — shows the selected days as tags, or the period, next to an icon that opens a `MultiCalendar`; only the icon with `ShowsSelection="False"`
 - `BusyOverlay` — covers its content while `IsBusy`, with a message, optional progress and a cancel button
 - `Toast` — short notice in the corner of the window: `Toast.Show("Saved", ToastKind.Success)`
+- `FieldInput` / `DataGridFieldColumn` — input and grid column set up from a key of `FieldDictionary`: length, characters, digits, alignment, header
 - `FrostNovaDataGridTextBoxColumn` — `DataGridTextBoxColumn` subclass with extended paste behavior
 
 ```xml
@@ -130,6 +131,30 @@ xmlns:fnc="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf
 
 Like `TextBox.Text`, the value properties bind two-way by default. The built-in texts are Japanese
 when `CurrentUICulture` is Japanese, and English otherwise.
+
+**Fields** — define a field once, and use it by key on every screen and in every grid:
+
+```csharp
+// in App.OnStartup
+FieldDictionary.Default.Add("CustomerCode", Field.Code(8) with { Header = "Customer", HasButton = true });
+FieldDictionary.Default.Add("Month", Field.DateTime("yyyy/MM"));
+FieldDictionary.Default.Add("Shipped", Field.DateTime("yyyy-MM-dd HH:mm"));                       // any format, with a calendar and a clock
+FieldDictionary.Default.Add("Rate", Field.Number(3, 2) with { NumberFormat = "0.##" });
+FieldDictionary.Default.Add("Section", Field.Choice("Id", "Name"));                               // items of any class
+FieldDictionary.Default.Add("Amount", Field.Number(9, 2) with { Header = "Amount", Minimum = 0 });
+```
+```xml
+<!-- the button and the items are bound to the data context; that of the grid for columns -->
+<fnc:FieldInput Key="CustomerCode" Binding="{Binding Code}" ButtonCommand="{Binding SearchCommand}" />
+<fnc:DataGridFieldColumn Key="Amount" Binding="{Binding Amount}" />
+<fnc:DataGridFieldColumn Key="Section" Binding="{Binding SectionId}" ItemsSource="{Binding Sections}" />
+```
+
+Dynamic columns use a field with `ExtensionColumnInfo.FieldKey`.
+
+`DateTimeBox` is the input for those date and time formats, and can be used without a field:
+`<fnc:DateTimeBox Value="{Binding Shipped}" Format="yyyy年M月d日(ddd)" />`. The format does not follow the region, and
+other ways to type the same numbers, such as `2026/12/27` or `20261227`, are accepted.
 
 **Styles** — merge this dictionary to give the standard WPF controls (`Button`, `TextBox`, `CheckBox`,
 `ComboBox`, `ListBox`, `DataGrid`, `TabControl`, `Menu`, `DatePicker`, `ScrollBar`, …) the FrostNova

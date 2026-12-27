@@ -124,10 +124,7 @@ namespace FrostNova.Core.Wpf.Controls
         }
 
         /// <summary>The type of the property TimeValue is bound to, or null when it is not known, such as with an indexer.</summary>
-        internal Type? GetSourceType()
-            => BindingOperations.GetBindingExpression(this, TimeValueProperty) is { ResolvedSource: { } source, ResolvedSourcePropertyName: { } name }
-                ? System.ComponentModel.TypeDescriptor.GetProperties(source)[name]?.PropertyType
-                : null;
+        internal Type? GetSourceType() => FieldParts.FindSourceType(this, TimeValueProperty);
 
         #endregion
 
