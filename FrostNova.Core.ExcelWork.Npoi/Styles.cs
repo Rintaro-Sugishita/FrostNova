@@ -32,12 +32,10 @@ namespace FrostNova.Core.ExcelWork
     }
 
     /// <summary>
-    /// A value description of a cell style. NPOI shares <see cref="ICellStyle"/> objects across cells,
-    /// so mutating a style in place would affect every cell that references it. This descriptor lets the
-    /// <see cref="StyleCache"/> resolve each requested combination to a single shared, immutable style.
-    /// Null fields mean "leave at NPOI default".
+    /// The set of style properties a caller explicitly asked to change. Null fields mean
+    /// "keep whatever the cell already has"; they never mean "reset to the default".
     /// </summary>
-    internal sealed class CellStyleDescriptor
+    internal sealed class CellStyleChange
     {
         public string? FontName;
         public double? FontSize;
@@ -58,49 +56,25 @@ namespace FrostNova.Core.ExcelWork
         public readonly NpoiBorderStyle?[] BorderStyles = new NpoiBorderStyle?[4];
         public readonly int?[] BorderColorRgb = new int?[4];
 
-        public CellStyleDescriptor Clone()
-        {
-            var c = new CellStyleDescriptor
-            {
-                FontName = FontName,
-                FontSize = FontSize,
-                Bold = Bold,
-                Italic = Italic,
-                Underline = Underline,
-                Strike = Strike,
-                FontColorRgb = FontColorRgb,
-                FillRgb = FillRgb,
-                HAlign = HAlign,
-                VAlign = VAlign,
-                DataFormat = DataFormat,
-            };
-            Array.Copy(BorderStyles, c.BorderStyles, 4);
-            Array.Copy(BorderColorRgb, c.BorderColorRgb, 4);
-            return c;
-        }
-
         public bool HasFontSettings =>
             FontName != null || FontSize != null || Bold != null || Italic != null ||
             Underline != null || Strike != null || FontColorRgb != null;
 
+        /// <summary>A key that is equal for two changes that request exactly the same thing.</summary>
         public string Signature()
         {
             var sb = new StringBuilder();
-            sb.Append(FontName).Append('|')
-              .Append(FontSize?.ToString(CultureInfo.InvariantCulture)).Append('|')
-              .Append(Bold).Append('|').Append(Italic).Append('|')
-              .Append(Underline).Append('|').Append(Strike).Append('|')
-              .Append(FontColorRgb).Append('|')
+            sb.Append(FontSignature()).Append('|')
               .Append(FillRgb).Append('|')
-              .Append((int?)HAlign).Append('|').Append((int?)VAlign).Append('|')
-              .Append(DataFormat).Append('|');
+              .Append((int?)HAlign).Append('|').Append((int?)VAlign).Append('|');
             for (int i = 0; i < 4; i++)
             {
                 sb.Append((int?)BorderStyles[i]).Append(',').Append(BorderColorRgb[i]).Append(';');
             }
-            return sb.ToString();
+            return sb.Append('|').Append(DataFormat).ToString();
         }
 
+        /// <summary>The font-related part of <see cref="Signature"/>.</summary>
         public string FontSignature()
         {
             return new StringBuilder()
@@ -114,99 +88,105 @@ namespace FrostNova.Core.ExcelWork
     }
 
     /// <summary>
-    /// Caches resolved <see cref="ICellStyle"/> / <see cref="IFont"/> objects per workbook, keyed by their
-    /// value signature, so repeated styling never exceeds Excel's style/font limits and never mutates a
-    /// style shared by other cells. Also remembers the descriptor behind every style it created, so that
-    /// successive setter calls on the same cell accumulate rather than reset.
+    /// Derives cell styles from the style a cell already has. NPOI shares <see cref="ICellStyle"/> objects
+    /// across cells, so a style must not be mutated in place. Each request copies the existing style and
+    /// changes only the requested properties; everything else (theme colors, wrapping, indent, rotation,
+    /// protection, named style, ...) is preserved. Results are cached per (existing style, change), so
+    /// repeated styling does not grow the workbook towards Excel's style and font limits.
     /// </summary>
     internal sealed class StyleCache
     {
-        private readonly IWorkbook _workbook;
-        private readonly Dictionary<string, ICellStyle> _styles = new();
-        private readonly Dictionary<string, IFont> _fonts = new();
-        private readonly Dictionary<ICellStyle, CellStyleDescriptor> _descriptors = new();
+        private readonly XSSFWorkbook _workbook;
+        private readonly Dictionary<(int baseStyle, string change), ICellStyle> _styles = new();
+        private readonly Dictionary<(int baseFont, string change), XSSFFont> _fonts = new();
 
         public StyleCache(IWorkbook workbook)
         {
-            _workbook = workbook;
+            _workbook = (XSSFWorkbook)workbook;
         }
 
-        /// <summary>Return the descriptor that produced the cell's current style, or an empty one.</summary>
-        public CellStyleDescriptor DescriptorOf(ICell cell)
+        /// <summary>Apply only the requested changes on top of the cell's current style.</summary>
+        public void Apply(ICell cell, CellStyleChange change)
         {
-            var style = cell.CellStyle;
-            if (style != null && _descriptors.TryGetValue(style, out var known))
+            cell.CellStyle = Resolve((XSSFCellStyle)cell.CellStyle, change);
+        }
+
+        private ICellStyle Resolve(XSSFCellStyle baseStyle, CellStyleChange change)
+        {
+            var key = ((int)baseStyle.Index, change.Signature());
+            if (_styles.TryGetValue(key, out var cached)) return cached;
+
+            var style = CopyStyle(baseStyle);
+
+            if (change.HasFontSettings)
             {
-                return known.Clone();
-            }
-            return ReadBack(style);
-        }
-
-        /// <summary>Resolve a descriptor to a shared style and assign it to the cell.</summary>
-        public void Apply(ICell cell, CellStyleDescriptor descriptor)
-        {
-            cell.CellStyle = Resolve(descriptor);
-        }
-
-        public ICellStyle Resolve(CellStyleDescriptor descriptor)
-        {
-            var sig = descriptor.Signature();
-            if (_styles.TryGetValue(sig, out var cached)) return cached;
-
-            var style = _workbook.CreateCellStyle();
-
-            if (descriptor.HasFontSettings)
-            {
-                style.SetFont(ResolveFont(descriptor));
+                style.SetFont(ResolveFont(baseStyle.GetFont(), change));
             }
 
-            if (descriptor.FillRgb is int fill)
+            if (change.FillRgb is int fill)
             {
                 style.FillPattern = FillPattern.SolidForeground;
-                ((XSSFCellStyle)style).SetFillForegroundColor(ColorHelper.RgbToXssf(fill));
+                style.SetFillForegroundColor(ColorHelper.RgbToXssf(fill));
             }
 
-            if (descriptor.HAlign is NpoiHAlign h) style.Alignment = h;
-            if (descriptor.VAlign is NpoiVAlign v) style.VerticalAlignment = v;
+            if (change.HAlign is NpoiHAlign h) style.Alignment = h;
+            if (change.VAlign is NpoiVAlign v) style.VerticalAlignment = v;
 
-            if (descriptor.DataFormat is string fmt)
+            if (change.DataFormat is string fmt)
             {
                 style.DataFormat = _workbook.CreateDataFormat().GetFormat(fmt);
             }
 
             for (int i = 0; i < 4; i++)
             {
-                if (descriptor.BorderStyles[i] is NpoiBorderStyle bs)
+                if (change.BorderStyles[i] is NpoiBorderStyle bs)
                 {
                     SetBorderStyle(style, i, bs);
                 }
-                if (descriptor.BorderColorRgb[i] is int rgb)
+                if (change.BorderColorRgb[i] is int rgb)
                 {
-                    SetBorderColor((XSSFCellStyle)style, i, ColorHelper.RgbToXssf(rgb));
+                    SetBorderColor(style, i, ColorHelper.RgbToXssf(rgb));
                 }
             }
 
-            _styles[sig] = style;
-            _descriptors[style] = descriptor.Clone();
+            _styles[key] = style;
             return style;
         }
 
-        private IFont ResolveFont(CellStyleDescriptor descriptor)
+        /// <summary>
+        /// Append an independent copy of a style. <c>CloneStyleFrom</c> is deliberately avoided: it also
+        /// overwrites the named style ("Normal", ...) that the new style is attached to.
+        /// </summary>
+        private XSSFCellStyle CopyStyle(XSSFCellStyle source)
         {
-            var sig = descriptor.FontSignature();
-            if (_fonts.TryGetValue(sig, out var cached)) return cached;
+            // Look the copy up again by index: the instance returned by Clone() is bound to the wrong
+            // named style, whereas GetCellStyleAt resolves it from the copied record.
+            var copy = (XSSFCellStyle)source.Clone();
+            return (XSSFCellStyle)_workbook.GetCellStyleAt(copy.Index);
+        }
 
-            var font = _workbook.CreateFont();
-            if (descriptor.FontName is string name) font.FontName = name;
-            if (descriptor.FontSize is double size) font.FontHeightInPoints = size;
-            if (descriptor.Bold is bool bold) font.IsBold = bold;
-            if (descriptor.Italic is bool italic) font.IsItalic = italic;
-            if (descriptor.Underline is bool underline)
+        private XSSFFont ResolveFont(XSSFFont baseFont, CellStyleChange change)
+        {
+            var key = ((int)baseFont.Index, change.FontSignature());
+            if (_fonts.TryGetValue(key, out var cached)) return cached;
+
+            var font = new XSSFFont(baseFont.GetCTFont().Clone());
+            if (change.FontName is string name)
+            {
+                font.FontName = name;
+                // A theme scheme (major/minor) takes precedence over the name in Excel.
+                font.SetScheme(FontScheme.NONE);
+            }
+            if (change.FontSize is double size) font.FontHeightInPoints = size;
+            if (change.Bold is bool bold) font.IsBold = bold;
+            if (change.Italic is bool italic) font.IsItalic = italic;
+            if (change.Underline is bool underline)
                 font.Underline = underline ? FontUnderlineType.Single : FontUnderlineType.None;
-            if (descriptor.Strike is bool strike) font.IsStrikeout = strike;
-            if (descriptor.FontColorRgb is int color) ((XSSFFont)font).SetColor(ColorHelper.RgbToXssf(color));
+            if (change.Strike is bool strike) font.IsStrikeout = strike;
+            if (change.FontColorRgb is int color) font.SetColor(ColorHelper.RgbToXssf(color));
+            font.RegisterTo(_workbook.GetStylesSource());
 
-            _fonts[sig] = font;
+            _fonts[key] = font;
             return font;
         }
 
@@ -230,36 +210,6 @@ namespace FrostNova.Core.ExcelWork
                 case 2: style.SetRightBorderColor(color); break;
                 case 3: style.SetBottomBorderColor(color); break;
             }
-        }
-
-        /// <summary>Best-effort reconstruction of a descriptor from an existing (e.g. template-loaded) style.</summary>
-        private CellStyleDescriptor ReadBack(ICellStyle? style)
-        {
-            var d = new CellStyleDescriptor();
-            if (style is not XSSFCellStyle xs) return d;
-
-            d.HAlign = xs.Alignment;
-            d.VAlign = xs.VerticalAlignment;
-
-            var fmt = xs.GetDataFormatString();
-            if (!string.IsNullOrEmpty(fmt) && fmt != "General") d.DataFormat = fmt;
-
-            var font = xs.GetFont();
-            if (font != null)
-            {
-                d.FontName = font.FontName;
-                d.FontSize = font.FontHeightInPoints;
-                d.Bold = font.IsBold;
-                d.Italic = font.IsItalic;
-                d.Underline = font.Underline != FontUnderlineType.None;
-                d.Strike = font.IsStrikeout;
-            }
-
-            d.BorderStyles[0] = xs.BorderLeft;
-            d.BorderStyles[1] = xs.BorderTop;
-            d.BorderStyles[2] = xs.BorderRight;
-            d.BorderStyles[3] = xs.BorderBottom;
-            return d;
         }
     }
 

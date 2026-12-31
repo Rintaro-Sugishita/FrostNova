@@ -30,12 +30,27 @@ namespace FrostNova.Core.ExcelWork
         Cube,
     }
 
-    /// <summary>Chart kinds supported by the NPOI backend.</summary>
+    /// <summary>Kinds of charts that can be created. The first four are supported by all backends.</summary>
     public enum ChartType
     {
         Line,
         Bar,
         Column,
         Scatter,
+#if EXCELWORK_OPENXML
+        Pie,
+        Doughnut,
+        Area,
+        Radar,
+        StackedColumn,
+        StackedColumn100,
+        StackedBar,
+        StackedBar100,
+        StackedArea,
+        StackedArea100,
+        StackedLine,
+        Waterfall,
+        Treemap,
+#endif
     }
 }
