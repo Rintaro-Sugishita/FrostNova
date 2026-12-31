@@ -5,7 +5,8 @@ SharePoint と OneDrive for Business にあるブックを、Microsoft Graph を
 
 > **本物の SharePoint 1 か所で確認しました**（2026 年 12 月）。作成、編集、変更の衝突、20 MB を超えるファイル、チェックアウト、
 > デスクトップ版の Excel で開いている間のセルの書き込みは動きました。Excel で開いている間は、ファイルごとの保存を SharePoint が
-> 受け付けませんでした。自分のサイトで確認するには `Sample/FrostNova.Core.ExcelWork.SharePoint.Check` を使います。
+> 受け付けませんでしたが、閉じるとすぐに保存できました。ブラウザー版の Excel と、アプリとしてのサインインは未確認です。
+> 自分のサイトで確認するには `Sample/FrostNova.Core.ExcelWork.SharePoint.Check` を使います。
 
 ```csharp
 using FrostNova.Core.ExcelWork;
@@ -31,6 +32,12 @@ await file.EditAsync(excel =>
 
 Excel の共同編集のように、1 文字ごとに変更を合わせるものではありません。左の方法はファイルを丸ごと置き換えますが、
 読んだ後に他の人が変更したファイルは置き換えません。
+
+### 他の人が Excel でブックを開いているとき
+
+- **入力した内容は、遅れてファイルに入ります。** 確認したサイトでは、Excel に「保存済み」と出てからファイルに入るまで約 30 秒かかりました。`EditAsync` と `OpenAsync` はファイルを読むので、直前の入力が含まれないことがあります。
+- **その間、ファイルごとの保存は拒否される**ので、その入力を置き換えることはありません。デスクトップ版の Excel でブックを閉じた後は、1 秒ほどで保存できました。
+- **`OpenLiveAsync` だけでは、ファイルはロックされたままになりませんでした。** 直後でもファイルごと保存できました。
 
 ## アクセストークン
 

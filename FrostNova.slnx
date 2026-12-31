@@ -34,6 +34,7 @@
   <Project Path="FrostNova.Core.EncodingDetection/FrostNova.Core.EncodingDetection.csproj" />
   <Project Path="FrostNova.Core.ExcelWork.Npoi/FrostNova.Core.ExcelWork.Npoi.csproj" />
   <Project Path="FrostNova.Core.ExcelWork.OpenXml/FrostNova.Core.ExcelWork.OpenXml.csproj" />
+  <Project Path="FrostNova.Core.ExcelWork.SharePoint.Host/FrostNova.Core.ExcelWork.SharePoint.Host.csproj" />
   <Project Path="FrostNova.Core.ExcelWork.SharePoint/FrostNova.Core.ExcelWork.SharePoint.csproj" />
   <Project Path="FrostNova.Core.ExcelWork/FrostNova.Core.ExcelWork.csproj" />
   <Project Path="FrostNova.Core.NativeAOT.Abstractions/FrostNova.Core.NativeAOT.Abstractions.csproj" />

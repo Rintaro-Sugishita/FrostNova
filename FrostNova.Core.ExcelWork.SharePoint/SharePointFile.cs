@@ -108,6 +108,26 @@ namespace FrostNova.Core.ExcelWork.SharePoint
         /// <summary>Gives up the changes since the check-out.</summary>
         public Task DiscardCheckOutAsync(CancellationToken cancel = default) => _graph.SendAsync(HttpMethod.Post, Path + "/discardCheckout", cancel: cancel);
 
+        /// <summary>The file as it is, with the version to pass to <see cref="SaveContentAsync"/>.</summary>
+        internal async Task<(byte[] Content, string Version)> DownloadAsync(CancellationToken cancel)
+        {
+            // The version first, as in OpenAsync.
+            await RefreshAsync(cancel).ConfigureAwait(false);
+            var version = ContentVersion;
+            return (await _graph.DownloadAsync(Path + "/content", cancel).ConfigureAwait(false), version);
+        }
+
+        /// <param name="basedOn">The <see cref="ContentVersion"/> the content is based on, or null to replace whatever is there.</param>
+        internal async Task SaveContentAsync(byte[] content, string? basedOn, CancellationToken cancel)
+        {
+            if (basedOn != null)
+            {
+                await RefreshAsync(cancel).ConfigureAwait(false);
+                if (ContentVersion != basedOn) throw Uploader.Changed();
+            }
+            await UploadAsync(content, basedOn == null ? null : Item, cancel).ConfigureAwait(false);
+        }
+
         /// <param name="version">The item the content is based on, or null to replace whatever is there.</param>
         internal Task<JsonElement> UploadAsync(byte[] content, JsonElement? version, CancellationToken cancel)
         {

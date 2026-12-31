@@ -300,6 +300,9 @@ await file.EditAsync(excel => excel.GetSheet("Report").GetRange("B3").Value = 12
 **Documentation:** [English](docs/FrostNova.Core.ExcelWork.SharePoint.md) ·
 [日本語](docs/FrostNova.Core.ExcelWork.SharePoint.ja.md)
 
+Other languages, such as Node.js, can use it through `frostnova-sharepoint`, a program that takes requests as lines of JSON:
+[English](docs/FrostNova.Core.ExcelWork.SharePoint.Host.md) · [日本語](docs/FrostNova.Core.ExcelWork.SharePoint.Host.ja.md)
+
 ---
 
 ## FrostNova.Core.Registry

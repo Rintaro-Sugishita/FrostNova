@@ -5,7 +5,8 @@ Edits workbooks on SharePoint and OneDrive for Business through Microsoft Graph.
 
 > **Tried on one real SharePoint** (December 2026): creating, editing, conflicts, files above 20 MB, checking out, and writing
 > cells on the server while the workbook was open in desktop Excel. While it was open there, SharePoint refused to replace
-> the whole file. `Sample/FrostNova.Core.ExcelWork.SharePoint.Check` tries it on your own site.
+> the whole file; once it was closed, saving worked at once. Not tried: Excel in the browser, and signing in as an app.
+> `Sample/FrostNova.Core.ExcelWork.SharePoint.Check` tries it on your own site.
 
 ```csharp
 using FrostNova.Core.ExcelWork;
@@ -31,6 +32,12 @@ await file.EditAsync(excel =>
 
 This is not co-authoring in the sense of Excel, where every key stroke is merged. The first way replaces the file, but never
 one that somebody else changed since it was read.
+
+### While somebody has the workbook open in Excel
+
+- **What they type reaches the file late.** On the site we tried, a typed text was in the file about 30 seconds after Excel had shown "Saved". `EditAsync` and `OpenAsync` read the file, so they can miss the latest entries.
+- **Saving the whole file is refused in the meantime**, so those entries are not replaced. It worked within a second after the workbook had been closed in desktop Excel.
+- **`OpenLiveAsync` on its own did not keep the file locked**: saving the whole file right after it worked.
 
 ## Access token
 

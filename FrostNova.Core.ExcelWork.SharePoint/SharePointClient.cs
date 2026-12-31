@@ -35,7 +35,12 @@ namespace FrostNova.Core.ExcelWork.SharePoint
         {
             ArgumentNullException.ThrowIfNull(excel);
             CheckName(name);
-            var content = SharePointFile.ContentOf(excel, password);
+            return await CreateFileAsync(folderUrl, name, SharePointFile.ContentOf(excel, password), overwrite, cancel).ConfigureAwait(false);
+        }
+
+        internal async Task<SharePointFile> CreateFileAsync(string folderUrl, string name, byte[] content, bool overwrite, CancellationToken cancel)
+        {
+            CheckName(name);
             var folder = await SharedAsync(folderUrl, cancel).ConfigureAwait(false);
             if (GraphConnection.Get(folder, "folder").ValueKind != JsonValueKind.Object) throw new ArgumentException("The address does not belong to a folder.", nameof(folderUrl));
             return await CreateAsync($"{SharePointFile.PathOf(folder)}:/{Uri.EscapeDataString(name)}:", content, overwrite, cancel).ConfigureAwait(false);
@@ -46,7 +51,11 @@ namespace FrostNova.Core.ExcelWork.SharePoint
         public async Task<SharePointFile> CreateFileAsync(string siteUrl, string path, string? library, ExcelOperator excel, bool overwrite = false, string password = "", CancellationToken cancel = default)
         {
             ArgumentNullException.ThrowIfNull(excel);
-            var content = SharePointFile.ContentOf(excel, password);
+            return await CreateFileAsync(siteUrl, path, library, SharePointFile.ContentOf(excel, password), overwrite, cancel).ConfigureAwait(false);
+        }
+
+        internal async Task<SharePointFile> CreateFileAsync(string siteUrl, string path, string? library, byte[] content, bool overwrite, CancellationToken cancel)
+        {
             var drive = await DriveAsync(siteUrl, library, cancel).ConfigureAwait(false);
             return await CreateAsync($"{drive}/root:/{PathOf(path)}:", content, overwrite, cancel).ConfigureAwait(false);
         }
