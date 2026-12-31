@@ -3,10 +3,11 @@ setlocal
 rem ============================================================
 rem  Tries FrostNova.Core.ExcelWork.SharePoint on a real
 rem  SharePoint. Needs only the .NET 10 SDK; everything it
-rem  downloads or builds stays in this folder.
-rem  See Sample\FrostNova.Core.ExcelWork.SharePoint.Check\README.md
+rem  downloads or builds stays in this repository.
+rem  See README.md in this folder.
 rem ============================================================
-cd /d "%~dp0"
+for %%d in ("%~dp0..\..") do set "ROOT=%%~fd"
+cd /d "%ROOT%"
 
 dotnet --list-sdks 2>nul | findstr /b "10." >nul
 if errorlevel 1 (
@@ -17,7 +18,7 @@ if errorlevel 1 (
 )
 
 rem nuget.config names folders that only exist on the development machine.
-set "NUGET_PACKAGES=%~dp0.artifacts\bin\nuget"
+set "NUGET_PACKAGES=%ROOT%\.artifacts\bin\nuget"
 if not exist ".localNuget" mkdir ".localNuget"
 
 echo Building. The first time takes a few minutes.

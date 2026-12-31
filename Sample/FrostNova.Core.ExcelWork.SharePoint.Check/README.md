@@ -20,18 +20,18 @@
 
 ## 実行
 
-リポジトリの一番上にある `sharepoint-check.cmd` をダブルクリックします。ビルドから起動まで行うので、あとは画面の質問に答えます。
+このフォルダーの `sharepoint-check.cmd` をダブルクリックします。ビルドから起動まで行うので、あとは画面の質問に答えます。
 初回は NuGet パッケージのダウンロードに数分かかります。
 
 手順 1～9-2 は自動、10 からはデスクトップ版の Excel でファイルを開いて試します。ロックが解けるのを待つ手順（9-2、13）は数分かかることがあります。
 
 ## 結果
 
-リポジトリの一番上の `sharepoint-check-result.txt` に入ります。アドレス、氏名、トークンは書き込みませんが、画面の様子を聞く質問への
+このフォルダーの `sharepoint-check-result.txt` に入ります。アドレス、氏名、トークンは書き込みませんが、画面の様子を聞く質問への
 回答はそのまま入ります。**このリポジトリは公開されている**ので、中身を見てからプッシュしてください。
 
 ```powershell
-git add sharepoint-check-result.txt
+git add Sample/FrostNova.Core.ExcelWork.SharePoint.Check/sharepoint-check-result.txt
 ```
 
 ```powershell
