@@ -6,6 +6,7 @@
     <PackageOutputPath>$(SolutionDir).localNuget</PackageOutputPath>
 
     <Authors>R.Sugishita</Authors>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <RepositoryUrl>https://github.com/Rintaro-Sugishita/FrostNova</RepositoryUrl>
     <UseArtifactsOutput>true</UseArtifactsOutput>
     <!--<ArtifactsPath>$(SolutionDir)\.artifacts</ArtifactsPath> -->

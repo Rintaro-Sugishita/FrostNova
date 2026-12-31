@@ -24,6 +24,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- The program is delivered together with these libraries. -->
+    <None Include="THIRD-PARTY-NOTICES.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\FrostNova.Core.ExcelWork.SharePoint\FrostNova.Core.ExcelWork.SharePoint.csproj" />
     <InternalsVisibleTo Include="FrostNova.Core.ExcelWork.SharePoint.Tests" />
   </ItemGroup>
