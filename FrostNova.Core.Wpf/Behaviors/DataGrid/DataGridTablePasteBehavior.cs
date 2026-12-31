@@ -134,99 +134,78 @@ namespace FrostNova.Core.Wpf.Behaviors
 
         private void OnPaste()
         {
-            // 張り付け開始位置設定
-            var startRowIndex = AssociatedObject.ItemContainerGenerator.IndexFromContainer(
-                (DataGridRow)AssociatedObject.ItemContainerGenerator.ContainerFromItem
-                (AssociatedObject.SelectedCells[0].Item));
-            var startColIndex = AssociatedObject.SelectedCells[0].Column.DisplayIndex;
+            var clipboardText = Clipboard.ContainsText() ? Clipboard.GetText() : "";
+            if (clipboardText.Length > 0) Paste(clipboardText);
+        }
 
-            // クリップボード文字列から行を取得
+        /// <summary>
+        /// Writes a tab separated table to the grid. The upper left of the selected cells is the first cell to be written.
+        /// </summary>
+        internal void Paste(string text)
+        {
+            // 見えている順の列。並べ替えた列や隠した列があっても、画面どおりの位置に貼り付ける
+            var columns = AssociatedObject.Columns
+                .Where(x => x.Visibility == Visibility.Visible)
+                .OrderBy(x => x.DisplayIndex)
+                .ToList();
 
-            if (!Clipboard.ContainsData(DataFormats.Text))
+            // 張り付け開始位置設定。選択した順ではなく、選択範囲の左上から
+            var selected = AssociatedObject.SelectedCells;
+            var selectedItems = new HashSet<object>(selected.Select(x => x.Item), ReferenceEqualityComparer.Instance);
+            var startRowIndex = -1;
+            for (int i = 0; i < AssociatedObject.Items.Count && startRowIndex < 0; i++)
             {
-                return;
+                if (selectedItems.Contains(AssociatedObject.Items[i])) startRowIndex = i;
             }
-            var clipboartText = (string)Clipboard.GetData(DataFormats.Text);
+            var selectedColumns = selected.Select(x => x.Column).ToHashSet();
+            var startColIndex = columns.FindIndex(selectedColumns.Contains);
+            if (startRowIndex < 0 || startColIndex < 0) return;
 
-#if NET48
-            var pasteRows = clipboartText.Replace("\r", "")
-                .Split(new string[] { "\n" }, StringSplitOptions.RemoveEmptyEntries).ToList();
+            var pasteRows = ClipboardTable.Parse(text);
 
-#else
-            var pasteRows = clipboartText.Replace("\r", "")
-                .Split(new string[] { "\n" }, StringSplitOptions.TrimEntries).ToList();
-#endif
-
-
-            if (clipboartText.EndsWith("\n"))
-            {
-                pasteRows.Remove(pasteRows.Last());
-            }
-
-            var rowCount = AssociatedObject.Items.Count;
-
-
-
-            var maxRowCount = pasteRows.Count();
-            var needRowCount = startRowIndex + maxRowCount;
-            var addRowCount = (pasteRows.Count) - (rowCount - startRowIndex);
-
+            var addRowCount = pasteRows.Count - (AssociatedObject.Items.Count - startRowIndex);
             if (addRowCount > 0)
             {
                 if (NewItemNeededWhenPaste?.CanExecute(addRowCount) == true)
                 {
                     NewItemNeededWhenPaste.Execute(addRowCount);
                 }
-
             }
 
-            for (int i = 0; i < maxRowCount; i++)
+            for (int i = 0; i < pasteRows.Count; i++)
             {
                 var rowIndex = startRowIndex + i;
-
-                // タブ区切りでセル値を取得
-                var pasteCells = pasteRows[i].Split('\t');
-
                 if (rowIndex >= AssociatedObject.Items.Count) { break; }
                 var targetItem = AssociatedObject.Items[rowIndex];
+                var pasteCells = pasteRows[i];
 
                 // 選択位置から列数繰り返す
-                var maxColCount = Math.Min(pasteCells.Count(), AssociatedObject.Columns.Count - startColIndex);
+                var maxColCount = Math.Min(pasteCells.Count, columns.Count - startColIndex);
                 for (int colCount = 0; colCount < maxColCount; colCount++)
                 {
-                    var column = AssociatedObject.Columns[colCount + startColIndex];
+                    var column = columns[colCount + startColIndex];
+                    if (column.IsReadOnly) continue;
 
-                    // 貼り付け
-                    if (!column.IsReadOnly)
+                    //インターフェースを実装している
+                    var cellContent = column.GetCellContent(targetItem);
+                    if (cellContent != null
+                        && GeneralHelper.FindVisualChild<FrameworkElement>(cellContent) is ICustomTextPaste pasteAware)
                     {
-                        var cellContent = column.GetCellContent(targetItem);
-                        var customPasted = false;
-                        if (cellContent != null)
-                        {
-                            //インターフェースを実装している
-                            var pasteAware = GeneralHelper.FindVisualChild<FrameworkElement>(cellContent)
-                                                as ICustomTextPaste;
-                            if (pasteAware != null)
-                            {
-                                pasteAware.Paste(pasteCells[colCount]);
-                                customPasted = true;
-                            }
-                        }
-                        if (customPasted == false)
-                        {
-                            column.OnPastingCellClipboardContent(targetItem, pasteCells[colCount]);
-                        }
-
-
-
+                        pasteAware.Paste(pasteCells[colCount]);
+                    }
+                    else
+                    {
+                        column.OnPastingCellClipboardContent(targetItem, pasteCells[colCount]);
                     }
                 }
             }
 
+            // 貼り付けた行は編集中のまま残り、別の行へ移るまで元データに反映されないので、ここで確定する
+            AssociatedObject.CommitEdit(DataGridEditingUnit.Row, true);
+
             // 選択位置復元
             AssociatedObject.CurrentCell = new DataGridCellInfo(
-                AssociatedObject.Items[startRowIndex], AssociatedObject.Columns[startColIndex]);
-
+                AssociatedObject.Items[startRowIndex], columns[startColIndex]);
         }
 
         private void OnDelete(KeyEventArgs e)

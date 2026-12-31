@@ -1,0 +1,103 @@
+<UserControl
+    x:Class="FrostNova.Core.Wpf.Controls.Sample.FieldsView"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    x:Name="root"
+    xmlns:att="clr-namespace:FrostNova.Core.Wpf.AttachedProperties;assembly=FrostNova.Core.Wpf"
+    xmlns:ctrls="clr-namespace:FrostNova.Core.Wpf.Controls;assembly=FrostNova.Core.Wpf.Controls"
+    xmlns:local="clr-namespace:FrostNova.Core.Wpf.Controls.Sample">
+    <UserControl.Resources>
+        <Style TargetType="TextBlock">
+            <Setter Property="Margin" Value="0,0,12,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style TargetType="ctrls:FieldInput">
+            <Setter Property="Margin" Value="0,3,24,3" />
+        </Style>
+    </UserControl.Resources>
+    <DockPanel Margin="8">
+        <TextBlock
+            Margin="0,0,0,8"
+            DockPanel.Dock="Top"
+            Text="桁数・文字種・寄せ・見出しは SampleFields.cs で決めています。上の欄と下の表は、同じキーを指定しただけです。"
+            TextWrapping="Wrap" />
+        <!-- 表のカレントセルの行を編集する -->
+        <Grid
+            Margin="0,0,0,12"
+            HorizontalAlignment="Left"
+            DataContext="{Binding CurrentItem, ElementName=grid}"
+            DockPanel.Dock="Top">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="260" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="200" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="200" />
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+                <RowDefinition />
+            </Grid.RowDefinitions>
+            <TextBlock Text="{ctrls:FieldHeader {x:Static local:SampleFields.BookCode}}" />
+            <ctrls:FieldInput Grid.Column="1" Binding="{Binding BookCode}" Key="{x:Static local:SampleFields.BookCode}" />
+            <TextBlock Grid.Row="1" Text="{ctrls:FieldHeader {x:Static local:SampleFields.Title}}" />
+            <ctrls:FieldInput Grid.Row="1" Grid.Column="1" Binding="{Binding Title}" Key="{x:Static local:SampleFields.Title}" />
+            <TextBlock Grid.Row="2" Text="{ctrls:FieldHeader {x:Static local:SampleFields.TitleKana}}" />
+            <ctrls:FieldInput Grid.Row="2" Grid.Column="1" Binding="{Binding TitleKana}" Key="{x:Static local:SampleFields.TitleKana}" />
+            <TextBlock Grid.Row="3" Text="{ctrls:FieldHeader {x:Static local:SampleFields.ShelfCode}}" />
+            <ctrls:FieldInput Grid.Row="3" Grid.Column="1" Binding="{Binding ShelfCode}" ctrls:ButtonTextBox.ButtonClick="OnShelfClick" Key="{x:Static local:SampleFields.ShelfCode}" />
+            <TextBlock Grid.Column="2" Text="{ctrls:FieldHeader {x:Static local:SampleFields.Price}}" />
+            <ctrls:FieldInput Grid.Column="3" Binding="{Binding Price}" Key="{x:Static local:SampleFields.Price}" />
+            <TextBlock Grid.Row="1" Grid.Column="2" Text="{ctrls:FieldHeader {x:Static local:SampleFields.LentOn}}" />
+            <ctrls:FieldInput Grid.Row="1" Grid.Column="3" Binding="{Binding LentOn}" Key="{x:Static local:SampleFields.LentOn}" />
+            <TextBlock Grid.Row="2" Grid.Column="2" Text="{ctrls:FieldHeader {x:Static local:SampleFields.LentAt}}" />
+            <ctrls:FieldInput Grid.Row="2" Grid.Column="3" Binding="{Binding LentAt}" Key="{x:Static local:SampleFields.LentAt}" />
+            <TextBlock Grid.Row="3" Grid.Column="2" Text="{ctrls:FieldHeader {x:Static local:SampleFields.LendingState}}" />
+            <ctrls:FieldInput Grid.Row="3" Grid.Column="3" Binding="{Binding LendingState}" Key="{x:Static local:SampleFields.LendingState}" />
+            <TextBlock Grid.Column="4" Text="{ctrls:FieldHeader {x:Static local:SampleFields.Weight}}" />
+            <ctrls:FieldInput Grid.Column="5" Binding="{Binding Weight}" Key="{x:Static local:SampleFields.Weight}" />
+            <TextBlock Grid.Row="1" Grid.Column="4" Text="{ctrls:FieldHeader {x:Static local:SampleFields.PublishedIn}}" />
+            <ctrls:FieldInput Grid.Row="1" Grid.Column="5" Binding="{Binding PublishedIn}" Key="{x:Static local:SampleFields.PublishedIn}" />
+            <TextBlock Grid.Row="2" Grid.Column="4" Text="{ctrls:FieldHeader {x:Static local:SampleFields.ReadingTime}}" />
+            <ctrls:FieldInput Grid.Row="2" Grid.Column="5" Binding="{Binding ReadingTime}" Key="{x:Static local:SampleFields.ReadingTime}" />
+            <TextBlock Grid.Row="3" Grid.Column="4" Text="{ctrls:FieldHeader {x:Static local:SampleFields.Publisher}}" />
+            <ctrls:FieldInput Grid.Row="3" Grid.Column="5" Binding="{Binding PublisherId}" ItemsSource="{Binding Publishers, ElementName=root}" Key="{x:Static local:SampleFields.Publisher}" />
+            <TextBlock Grid.Row="4" Grid.Column="2" Text="{ctrls:FieldHeader {x:Static local:SampleFields.ReturnedAt}}" />
+            <ctrls:FieldInput Grid.Row="4" Grid.Column="3" Binding="{Binding ReturnedAt}" Key="{x:Static local:SampleFields.ReturnedAt}" />
+            <TextBlock Grid.Row="4" Grid.Column="4" Text="{ctrls:FieldHeader {x:Static local:SampleFields.BoughtOn}}" />
+            <ctrls:FieldInput Grid.Row="4" Grid.Column="5" Binding="{Binding BoughtOn}" Key="{x:Static local:SampleFields.BoughtOn}" />
+        </Grid>
+        <StackPanel Margin="0,0,0,8" DockPanel.Dock="Top" Orientation="Horizontal">
+            <Button Padding="10,3" Click="OnReloadClick" Content="出版社の候補を読み直す" />
+            <TextBlock Margin="12,0,0,0" Text="右端の「入荷月」は、実行中に FieldKey で追加した動的カラムです" />
+        </StackPanel>
+        <DataGrid
+            x:Name="grid"
+            ctrls:ButtonTextBox.ButtonClick="OnShelfClick"
+            att:DataGridEx.ExtColumnBindingPath="Extras"
+            AutoGenerateColumns="False"
+            DataContext="{Binding ElementName=root}"
+            CanUserAddRows="False">
+            <DataGrid.Columns>
+                <ctrls:DataGridFieldColumn Binding="{Binding BookCode}" Key="{x:Static local:SampleFields.BookCode}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding Title}" Key="{x:Static local:SampleFields.Title}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding TitleKana}" Key="{x:Static local:SampleFields.TitleKana}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding ShelfCode}" Key="{x:Static local:SampleFields.ShelfCode}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding Price}" Key="{x:Static local:SampleFields.Price}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding LentOn}" Key="{x:Static local:SampleFields.LentOn}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding LentAt}" Key="{x:Static local:SampleFields.LentAt}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding ReturnedAt}" Key="{x:Static local:SampleFields.ReturnedAt}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding BoughtOn}" Key="{x:Static local:SampleFields.BoughtOn}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding LendingState}" Key="{x:Static local:SampleFields.LendingState}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding Weight}" Key="{x:Static local:SampleFields.Weight}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding PublishedIn}" Key="{x:Static local:SampleFields.PublishedIn}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding ReadingTime}" Key="{x:Static local:SampleFields.ReadingTime}" />
+                <ctrls:DataGridFieldColumn Binding="{Binding PublisherId}" ItemsSource="{Binding Publishers}" Key="{x:Static local:SampleFields.Publisher}" />
+            </DataGrid.Columns>
+        </DataGrid>
+    </DockPanel>
+</UserControl>

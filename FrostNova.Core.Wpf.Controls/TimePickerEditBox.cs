@@ -14,6 +14,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Navigation;
 using System.Windows.Shapes;
+using FrostNova.Core.Wpf.Controls.Theming;
 
 namespace FrostNova.Core.Wpf.Controls
 {
@@ -53,19 +54,77 @@ namespace FrostNova.Core.Wpf.Controls
             DefaultStyleKeyProperty.OverrideMetadata(typeof(TimePickerEditBox), new FrameworkPropertyMetadata(typeof(TimePickerEditBox)));
         }
 
+        public TimePickerEditBox() => ControlTheme.Follow(this);
+
         #region initialize
 
         public override void OnApplyTemplate()
         {
             base.OnApplyTemplate();
 
-            var upButton = GetTemplateChild("PART_upButton") as Button;
-            var downButton = GetTemplateChild("PART_downButton") as Button;
+            var upButton = GetTemplateChild("PART_upButton") as ButtonBase;
+            var downButton = GetTemplateChild("PART_downButton") as ButtonBase;
 
             if (upButton != null) upButton.Click += (o, e) => { UpTime(); };
             if (downButton != null) downButton.Click += (o, e) => { DownTime(); };
 
+            _textBox = GetTemplateChild("PART_timeTextBox") as TextBox;
+            if (_textBox != null)
+            {
+                _textBox.PreviewKeyDown += OnTextBoxPreviewKeyDown;
+                _textBox.LostFocus += (_, _) => CommitText();
+            }
         }
+
+        private TextBox? _textBox;
+
+        private void OnTextBoxPreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            switch (e.Key)
+            {
+                case Key.Up when UpDownButtonVisibility == Visibility.Visible:
+                    UpTime();
+                    break;
+                case Key.Down when UpDownButtonVisibility == Visibility.Visible:
+                    DownTime();
+                    break;
+                case Key.Enter:
+                    // Not handled, so that a default button still works.
+                    CommitText();
+                    return;
+                default:
+                    return;
+            }
+            e.Handled = true;
+        }
+
+        /// <summary>
+        /// Accepts the edited text. No text clears the value, unless the bound property always has one.
+        /// Then, as with text that is not a time, the current value comes back.
+        /// </summary>
+        private void CommitText()
+        {
+            if (_textBox == null
+                || BindingOperations.GetBindingExpressionBase(_textBox, TextBox.TextProperty) is not { } expression)
+                return;
+
+            // Text that was not edited is not written back, because it may show less than the value, such as no seconds.
+            if (expression.IsDirty)
+            {
+                if (string.IsNullOrWhiteSpace(_textBox.Text))
+                {
+                    if (GetSourceType() is not { IsValueType: true } type || Nullable.GetUnderlyingType(type) != null) TimeValue = null;
+                }
+                // A TimeSpan put through CoerceTimeValue reaches the binding without the date, so add the date here.
+                else if (IsPartsDateTime && TimeSpan.TryParse(_textBox.Text, out var time))
+                    TimeValue = ((TimeValue as DateTime?)?.Date ?? DateTime.Today).Add(time);
+                else expression.UpdateSource();
+            }
+            expression.UpdateTarget();
+        }
+
+        /// <summary>The type of the property TimeValue is bound to, or null when it is not known, such as with an indexer.</summary>
+        internal Type? GetSourceType() => FieldParts.FindSourceType(this, TimeValueProperty);
 
         #endregion
 
@@ -80,7 +139,7 @@ namespace FrostNova.Core.Wpf.Controls
             set { SetValue(TimeValueProperty, value); }
         }
         public static DependencyProperty TimeValueProperty = DependencyProperty.Register(nameof(TimeValue), typeof(object), typeof(TimePickerEditBox),
-            new PropertyMetadata(null, null, CoerceTimeValue));
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault, null, CoerceTimeValue));
 
         private static object CoerceTimeValue(DependencyObject d, object baseValue)
         {
@@ -113,7 +172,8 @@ namespace FrostNova.Core.Wpf.Controls
             get { return (int?)GetValue(HourValueProperty); }
             set { SetValue(HourValueProperty, value); }
         }
-        public static DependencyProperty HourValueProperty = DependencyProperty.Register(nameof(HourValue), typeof(int?), typeof(TimePickerEditBox));
+        public static DependencyProperty HourValueProperty = DependencyProperty.Register(nameof(HourValue), typeof(int?), typeof(TimePickerEditBox),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
         /// <summary>
         /// minute value
@@ -123,7 +183,8 @@ namespace FrostNova.Core.Wpf.Controls
             get { return (int?)GetValue(MinuteValueProperty); }
             set { SetValue(MinuteValueProperty, value); }
         }
-        public static DependencyProperty MinuteValueProperty = DependencyProperty.Register(nameof(MinuteValue), typeof(int?), typeof(TimePickerEditBox));
+        public static DependencyProperty MinuteValueProperty = DependencyProperty.Register(nameof(MinuteValue), typeof(int?), typeof(TimePickerEditBox),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
         /// <summary>
         /// second value
@@ -133,7 +194,8 @@ namespace FrostNova.Core.Wpf.Controls
             get { return (int?)GetValue(SecondValueProperty); }
             set { SetValue(SecondValueProperty, value); }
         }
-        public static DependencyProperty SecondValueProperty = DependencyProperty.Register(nameof(SecondValue), typeof(int?), typeof(TimePickerEditBox));
+        public static DependencyProperty SecondValueProperty = DependencyProperty.Register(nameof(SecondValue), typeof(int?), typeof(TimePickerEditBox),
+            new FrameworkPropertyMetadata(null, FrameworkPropertyMetadataOptions.BindsTwoWayByDefault));
 
 
         /// <summary>
@@ -312,6 +374,7 @@ namespace FrostNova.Core.Wpf.Controls
 
         private void UpTime()
         {
+            CommitText();
             int span = GetStepMinutes();
             if (TimeValue is DateTime dtValue)
             {
@@ -330,6 +393,7 @@ namespace FrostNova.Core.Wpf.Controls
 
         private void DownTime()
         {
+            CommitText();
             int span = GetStepMinutes();
             if (TimeValue is DateTime dtValue)
             {

@@ -44,6 +44,8 @@ public class TimeRangeControl : Control
     {
         DefaultStyleKeyProperty.OverrideMetadata(typeof(TimeRangeControl),
             new FrameworkPropertyMetadata(typeof(TimeRangeControl)));
+        // バーの間は矢印キーで移るので、Tab ではチャート全体を1つの停止位置にする
+        IsTabStopProperty.OverrideMetadata(typeof(TimeRangeControl), new FrameworkPropertyMetadata(false));
     }
 
     public TimeRangeControl()
@@ -90,24 +92,32 @@ public class TimeRangeControl : Control
 
 
     /// <summary>
-    /// CanDrag
+    /// Gets or sets whether the task can be moved. The model can forbid it too: this is true only when both allow it.
     /// </summary>
     public bool CanDrag
     {
         get { return (bool)GetValue(CanDragProperty); }
         set { SetValue(CanDragProperty, value); }
     }
-    public static DependencyProperty CanDragProperty = DependencyProperty.Register(nameof(CanDrag), typeof(bool), typeof(TimeRangeControl), new PropertyMetadata(true));
+    public static DependencyProperty CanDragProperty = DependencyProperty.Register(nameof(CanDrag), typeof(bool), typeof(TimeRangeControl), new PropertyMetadata(true, null, (d, value) => (bool)value && ((TimeRangeControl)d).ModelCanDrag));
 
     /// <summary>
-    /// CanExpandSpan
+    /// Gets or sets whether the task can be resized. The model can forbid it too: this is true only when both allow it.
     /// </summary>
     public bool CanExpandSpan
     {
         get { return (bool)GetValue(CanExpandSpanProperty); }
         set { SetValue(CanExpandSpanProperty, value); }
     }
-    public static DependencyProperty CanExpandSpanProperty = DependencyProperty.Register(nameof(CanExpandSpan), typeof(bool), typeof(TimeRangeControl), new PropertyMetadata(true));
+    public static DependencyProperty CanExpandSpanProperty = DependencyProperty.Register(nameof(CanExpandSpan), typeof(bool), typeof(TimeRangeControl), new PropertyMetadata(true, null, (d, value) => (bool)value && ((TimeRangeControl)d).ModelCanExpandSpan));
+
+    // モデル側の許可。CanDrag / CanExpandSpan に直接バインドすると TimeRangeStyle の値が
+    // 上書きされて効かなくなるため、別に受け取って両方が許可したときだけ true にする。
+    internal bool ModelCanDrag => (bool)GetValue(ModelCanDragProperty);
+    internal static readonly DependencyProperty ModelCanDragProperty = DependencyProperty.Register(nameof(ModelCanDrag), typeof(bool), typeof(TimeRangeControl), new PropertyMetadata(true, (d, _) => d.CoerceValue(CanDragProperty)));
+
+    internal bool ModelCanExpandSpan => (bool)GetValue(ModelCanExpandSpanProperty);
+    internal static readonly DependencyProperty ModelCanExpandSpanProperty = DependencyProperty.Register(nameof(ModelCanExpandSpan), typeof(bool), typeof(TimeRangeControl), new PropertyMetadata(true, (d, _) => d.CoerceValue(CanExpandSpanProperty)));
 
 
     /// <summary>
@@ -348,7 +358,19 @@ public class TimeRangeControl : Control
         base.OnMouseLeftButtonDown(e);
         // ここで ParentChart へのドラッグ開始通知などを行う
         this.CaptureMouse();
-        Mouse.OverrideCursor = (_currentMode == HitTestMode.Move) ? Cursors.Hand : Cursors.SizeWE;
+        Mouse.OverrideCursor = _currentMode switch
+        {
+            HitTestMode.Move => Cursors.Hand,
+            HitTestMode.ResizeLeft or HitTestMode.ResizeRight => Cursors.SizeWE,
+            _ => null, // a bar that can neither move nor resize keeps the usual cursor
+        };
+    }
+
+    /// <summary>Restores the cursor even when the drag is cut off, for example by switching windows.</summary>
+    protected override void OnLostMouseCapture(MouseEventArgs e)
+    {
+        base.OnLostMouseCapture(e);
+        Mouse.OverrideCursor = null;
     }
 
     protected override void OnMouseLeftButtonUp(System.Windows.Input.MouseButtonEventArgs e)

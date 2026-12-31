@@ -44,48 +44,27 @@ namespace FrostNova.Core.Wpf.Behaviors
             AssociatedObject.Unloaded += DataGridColumnSizeSavingBehavior_Closed;
             AssociatedObject.Columns.CollectionChanged += OnColumnsCollectionChanged;
 
-            var window = System.Windows.Window.GetWindow(AssociatedObject);
-            if (window != null)
-            {
-                window.Closed += DataGridColumnSizeSavingBehavior_Closed;
-            }
-            else
-            {
-                var dis = AssociatedObject.Dispatcher;
-                dis.BeginInvoke((Action)(() =>
-                                {
-                                    while (true)
-                                    {
-                                        try
-                                        {
-                                            var window = Window.GetWindow(AssociatedObject);
-                                            if (window != null)
-                                            {
-                                                window.Closed += DataGridColumnSizeSavingBehavior_Closed;
-                                                return;
-                                            }
-                                            else
-                                            {
-                                                System.Threading.Thread.Sleep(200);
-                                            }
-                                        }
-                                        catch (Exception ex)
-                                        {
-                                            System.Diagnostics.Trace.WriteLine(ex);
-                                        }
-                                    }
-                                }));
+            // The window is not known yet while the XAML is being loaded.
+            AssociatedObject.Loaded += OnLoaded;
+            WatchWindow(Window.GetWindow(AssociatedObject));
+        }
 
-            }
+        private Window? _window;
 
+        private void OnLoaded(object sender, RoutedEventArgs e) => WatchWindow(Window.GetWindow(AssociatedObject));
 
+        /// <summary>Saves the settings when the window closes. Replaces the window watched before.</summary>
+        private void WatchWindow(Window? window)
+        {
+            if (_window != null) _window.Closed -= DataGridColumnSizeSavingBehavior_Closed;
+            _window = window;
+            if (_window != null) _window.Closed += DataGridColumnSizeSavingBehavior_Closed;
         }
 
         protected override void OnDetaching()
         {
-            var window = System.Windows.Window.GetWindow(AssociatedObject);
-            if (window != null)
-                window.Closed -= DataGridColumnSizeSavingBehavior_Closed;
+            AssociatedObject.Loaded -= OnLoaded;
+            WatchWindow(null);
             AssociatedObject.Initialized -= AssociatedObject_Initialized;
             AssociatedObject.Unloaded -= DataGridColumnSizeSavingBehavior_Closed;
             AssociatedObject.ColumnReordered -= OnColumnReordered;

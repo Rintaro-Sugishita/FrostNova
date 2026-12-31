@@ -57,9 +57,16 @@ namespace FrostNova.Core.Wpf.Converters
             }
         }
 
+        /// <summary>Parses #RRGGBB or #AARRGGBB, the two forms written by <see cref="Convert(Color)"/>.</summary>
         public static Color ConvertBack(string s)
         {
             var rgbValues = GetRgb(s);
+            var hex = s.StartsWith('#') ? s[1..] : s;
+            if (hex.Length == 8 && byte.TryParse(hex.AsSpan(0, 2), NumberStyles.HexNumber, null, out var alpha))
+            {
+                return Color.FromArgb(alpha, rgbValues[0], rgbValues[1], rgbValues[2]);
+            }
+
             return Color.FromRgb(rgbValues[0], rgbValues[1], rgbValues[2]);
         }
 
@@ -68,6 +75,12 @@ namespace FrostNova.Core.Wpf.Converters
             if (colorHexText.StartsWith("#"))
             {
                 colorHexText = colorHexText.Substring(1);
+            }
+
+            // Skip the alpha part of AARRGGBB.
+            if (colorHexText.Length == 8)
+            {
+                colorHexText = colorHexText.Substring(2);
             }
 
             if (colorHexText.Length < 6)

@@ -115,7 +115,7 @@ namespace FrostNova.Core.Wpf.Behaviors
                 if (alreadySelected)
                 {
                     // 選択解除
-                    DataGridHelper.SelectWholeRow(grid, row);
+                    DataGridHelper.DeselectWholeRow(grid, row);
                     DataGridRowHeaderEx.SetIsAllSelectedHeader(clickedHeader, false);
                 }
                 else
@@ -131,7 +131,7 @@ namespace FrostNova.Core.Wpf.Behaviors
             var firstColumn = grid.Columns.FirstOrDefault();
             if (firstColumn != null)
             {
-                grid.CurrentCell = new DataGridCellInfo(row, firstColumn);
+                grid.CurrentCell = new DataGridCellInfo(row.Item, firstColumn);
                 grid.Focus();
             }
 

@@ -18,13 +18,13 @@
 
     <!-- 終端の三角ボタンのスタイル -->
     <Style x:Key="ScrollBarRepeatButtonStyle" TargetType="{x:Type RepeatButton}">
+        <!-- Tab や矢印キーがスクロールバーの中に入らないようにする -->
+        <Setter Property="Focusable" Value="False"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type RepeatButton}">
-                    <Border x:Name="Border" Margin="0" CornerRadius="0"  
-                                BorderBrush="{DynamicResource FrostNova.Brush.ScrollBarButtonBorder}" 
-                                BorderThickness="1"
-                                >
+                    <!-- 図形を描かないので枠も描かない。押すと動くように、透明で塗って場所だけ残す -->
+                    <Border x:Name="Border" Background="Transparent">
                         <!--<Path HorizontalAlignment="Center" VerticalAlignment="Center" Fill="{DynamicResource FrostNova.Brush.ScrollBarGlyph}" Data="{Binding Content, RelativeSource={RelativeSource TemplatedParent}}" />-->
                     </Border>
                     <!--<ControlTemplate.Triggers>
@@ -42,6 +42,8 @@
 
     <!-- トラック（レーン）のスタイル -->
     <Style x:Key="ScrollBarTrackStyle" TargetType="{x:Type RepeatButton}">
+        <!-- Tab や矢印キーがスクロールバーの中に入らないようにする -->
+        <Setter Property="Focusable" Value="False"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type RepeatButton}">
@@ -157,7 +159,9 @@
                             <RowDefinition/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
-                        <ScrollContentPresenter Grid.Column="0" Grid.Row="0"
+                        <!-- CanContentScroll を中へ渡さないと、一覧が画面外の項目まで作る -->
+                        <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Column="0" Grid.Row="0"
+                                          CanContentScroll="{TemplateBinding CanContentScroll}"
                                           VerticalAlignment="{TemplateBinding VerticalContentAlignment}"       >
                             <!--<ScrollContentPresenter.Margin>
                                 <Thickness Left="{StaticResource ScrollBarMarginSize}" Top="{StaticResource ScrollBarMarginSize}" Right="{StaticResource ScrollBarMarginSize}" Bottom="{StaticResource ScrollBarMarginSize}" />
@@ -177,7 +181,7 @@
                         <ControlTemplate TargetType="{x:Type ScrollViewer}">
                             <Grid>
                                 <!-- スクロールバーはコンテンツ領域を縮めず、右端／下端に半透明で重ねる（オーバーレイ） -->
-                                <ScrollContentPresenter Grid.Column="0" Grid.Row="0" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
+                                <ScrollContentPresenter x:Name="PART_ScrollContentPresenter" Grid.Column="0" Grid.Row="0" CanContentScroll="{TemplateBinding CanContentScroll}" VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
 
                                 <ScrollBar x:Name="PART_VerticalScrollBar" Grid.Column="1" Grid.Row="0" Orientation="Vertical" Width="8" HorizontalAlignment="Right" Value="{TemplateBinding VerticalOffset}" Maximum="{TemplateBinding ScrollableHeight}" ViewportSize="{TemplateBinding ViewportHeight}" Visibility="{TemplateBinding ComputedVerticalScrollBarVisibility}" Style="{StaticResource FrostNovaScrollBarStyle}"/>
                                 <ScrollBar x:Name="PART_HorizontalScrollBar" Grid.Column="0" Grid.Row="1" Orientation="Horizontal" VerticalAlignment="Bottom" Value="{TemplateBinding HorizontalOffset}" Maximum="{TemplateBinding ScrollableWidth}" ViewportSize="{TemplateBinding ViewportWidth}" Visibility="{TemplateBinding ComputedHorizontalScrollBarVisibility}" Style="{StaticResource FrostNovaScrollBarStyle}"/>

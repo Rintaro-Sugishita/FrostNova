@@ -16,7 +16,7 @@ namespace FrostNova.Core.Wpf.Converters
     /// </summary>
     /// <remarks><para> <b>TimeSpanToTextConverter</b> is an <see cref="IMultiValueConverter"/> implementation
     /// designed for WPF or similar XAML-based frameworks. It formats a <see cref="TimeSpan"/> value as a string, with
-    /// options to include or omit seconds and days in the output. This converter is typically used in data binding to
+    /// options to include or omit seconds and days in the output. A value that is not set gives an empty text. This converter is typically used in data binding to
     /// present time intervals in a user-friendly textual format. </para> <para> The <c>Convert</c> method expects an
     /// array of values where the first element is a <see cref="TimeSpan"/>, the second is a <see cref="bool"/>
     /// indicating whether to show seconds, and the third is a <see cref="bool"/> indicating whether to show days. The
@@ -41,6 +41,11 @@ namespace FrostNova.Core.Wpf.Converters
             else if (values.Length > 0 && values[0] is DateTime dt)
             {
                 time = dt.TimeOfDay;
+            }
+            else
+            {
+                // 未入力。00:00 と見分けられるように空欄にする
+                return "";
             }
 
             if (values.Length > 1 && values[1] is bool)

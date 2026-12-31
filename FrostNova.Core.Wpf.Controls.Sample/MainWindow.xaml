@@ -13,8 +13,10 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:sys="clr-namespace:System;assembly=mscorlib"
     Title="MainWindow"
-    Width="800"
-    Height="450"
+    Width="1000"
+    Height="700"
+    Background="{DynamicResource FrostNova.Brush.Surface}"
+    Foreground="{DynamicResource FrostNova.Brush.Text}"
     mc:Ignorable="d">
     <Window.DataContext>
         <local:MainWindowViewModel />
@@ -25,7 +27,10 @@
         <sys:TimeSpan x:Key="minValueSource">00:00:00</sys:TimeSpan>
         <sys:TimeSpan x:Key="maxValueSource">24:00:00</sys:TimeSpan>
     </Window.Resources>
-    <Grid>
+    <DockPanel>
+        <!-- 明暗を見比べるための切り替え。起動時は Windows の設定に合わせる -->
+        <ctrls:ToggleSwitch x:Name="darkSwitch" DockPanel.Dock="Top" Margin="8" HorizontalAlignment="Left"
+                            Content="ダークモード" Checked="OnDarkSwitched" Unchecked="OnDarkSwitched" />
         <TabControl>
             <TabItem Header="Time">
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
@@ -179,10 +184,14 @@
                     <TextBox 
                         att:TextBoxInput.IntegerDigits="{Binding ElementName=intDigitText,Path=Text}"
                         att:TextBoxInput.DecimalDigits="{Binding ElementName=decDigitText,Path=Text}"
+                        att:TextBoxInput.Minimum="{Binding ElementName=minimumText,Path=Text}"
+                        att:TextBoxInput.Maximum="{Binding ElementName=maximumText,Path=Text}"
                         att:TextBoxInput.FormatType="{Binding ElementName=inputTypeCombo, Path=SelectedValue}"
                         att:TextBoxInput.DateTimeFormat="{Binding ElementName=dateCombo, Path=SelectedValue}"
                         att:TextBoxInput.AllowedCharTypes="{Binding TestCharType}"
                         behaviors:TextBoxBehaviors.EnableTextInputLimit="True"
+                        Margin="0,0,12,0"
+                        VerticalAlignment="Top"
                         >
                         
                     </TextBox>
@@ -206,6 +215,8 @@
                         </ComboBox>
                         <TextBox x:Name="intDigitText" >5</TextBox>
                         <TextBox x:Name="decDigitText" >3</TextBox>
+                        <TextBox x:Name="minimumText" att:TextBoxEx.NullPlaceHolderText="Minimum" />
+                        <TextBox x:Name="maximumText" att:TextBoxEx.NullPlaceHolderText="Maximum" />
                         <ComboBox x:Name="dateCombo"
                                   SelectedValuePath="Content"
                                   SelectedIndex="1"
@@ -239,6 +250,10 @@
                     </Grid.ColumnDefinitions>
                     <ctrls:NumericUpDown Height="20" />
                 </Grid>
+            </TabItem>
+
+            <TabItem Header="FontComboBox">
+                <ctrls:FontComboBox Width="300" Margin="20" HorizontalAlignment="Left" VerticalAlignment="Top" />
             </TabItem>
             
             <TabItem Header="Color">
@@ -364,6 +379,12 @@ att:DataGridEx.SaveKey="a1"
                     </Grid>
                 </Grid>
             </TabItem>
+            <TabItem Header="DataGrid3">
+                <local:DataGrid3View />
+            </TabItem>
+            <TabItem Header="Fields">
+                <local:FieldsView />
+            </TabItem>
             <TabItem Header="messagebox">
                 <StackPanel>
                     <StackPanel.Resources>
@@ -382,7 +403,13 @@ att:DataGridEx.SaveKey="a1"
                     <Button Command="{Binding RunIndeterminateProgressCommand}" Content="Long" />
                 </StackPanel>
             </TabItem>
+            <TabItem Header="New controls">
+                <local:NewControlsView />
+            </TabItem>
+            <TabItem Header="Standard controls">
+                <local:StandardControlsView />
+            </TabItem>
         </TabControl>
 
-    </Grid>
+    </DockPanel>
 </Window>

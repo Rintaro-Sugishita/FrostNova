@@ -14,6 +14,7 @@
     <localConv:MilestoneCellSizeConverter x:Key="MilestoneCellSizeConverter" />
 
     <cnv:BorderThicknessConverter x:Key="borderThicknessConverter" />
+    <cnv:ForegroundBrushConverter x:Key="rangeForegroundConverter" />
 
 
     <sys:Double x:Key="expandWidth">7</sys:Double>
@@ -112,9 +113,13 @@
     
     <Style TargetType="{x:Type local:TimeRangeControl}" x:Key="timeRangeControlStyle">
         <Setter Property="Background" Value="Orange"/>
-        <Setter Property="BorderBrush" Value="Gray"/>
+        <!-- 縁は黒を薄く重ねるだけにして、どの色のバーでも同じ濃さに見えるようにする -->
+        <Setter Property="BorderBrush" Value="#40000000"/>
         <Setter Property="BorderThickness" Value="1"/>
-        <Setter Property="SelectedBorderThickness" Value="3"/>
+        <Setter Property="SelectedBorderThickness" Value="2"/>
+        <Setter Property="SelectedBorderBrush" Value="{DynamicResource FrostNova.Brush.Accent}"/>
+        <!-- バーの上の文字は、テーマではなくバーの色に対して読める色にする -->
+        <Setter Property="Foreground" Value="{Binding Background, RelativeSource={RelativeSource Self}, Converter={StaticResource rangeForegroundConverter}}"/>
 
         <Setter Property="Template">
             <Setter.Value>
@@ -124,26 +129,43 @@
                             Background="{TemplateBinding Background}"
                             BorderBrush="{TemplateBinding BorderBrush}"
                             BorderThickness="{TemplateBinding BorderThickness}"
-                            Cursor="Hand"
-
-                                >
+                            CornerRadius="4">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                         </Border>
 
+                        <Border x:Name="HoverOverlay" CornerRadius="4" Opacity="0" IsHitTestVisible="False"
+                            Background="{TemplateBinding Foreground}"/>
+
+                        <!-- 選択の枠。内側に重ねるので、選択しても中身の位置が動かない。
+                             地の色の細い線を挟み、バーと似た色でも枠が見えるようにする -->
+                        <Border x:Name="SelectionFrame" CornerRadius="4" Visibility="Collapsed" IsHitTestVisible="False"
+                            BorderBrush="{TemplateBinding SelectedBorderBrush}"
+                            BorderThickness="{TemplateBinding SelectedBorderThickness}">
+                            <Border CornerRadius="2" BorderThickness="1" BorderBrush="{DynamicResource FrostNova.Brush.Surface}"/>
+                        </Border>
+
+                        <!-- 端のつまみ。つかめる幅は expandWidth のまま、見た目は細い線だけにする -->
                         <Border x:Name="LeftHandle" Width="{StaticResource expandWidth}" HorizontalAlignment="Left" 
-                            Background="White" CornerRadius="4"  Margin="1,3"  Visibility="Collapsed" Cursor="SizeWE"/>
+                            Background="Transparent" Visibility="Collapsed" Cursor="SizeWE">
+                            <Border Width="3" MaxHeight="16" Margin="1,3" CornerRadius="1.5" Opacity="0.7" IsHitTestVisible="False"
+                                Background="{TemplateBinding Foreground}"/>
+                        </Border>
 
                         <Border x:Name="RightHandle" Width="{StaticResource expandWidth}" HorizontalAlignment="Right" 
-                           Background="White" CornerRadius="4"  Margin="1,3"  Visibility="Collapsed"  Cursor="SizeWE"/>
+                            Background="Transparent" Visibility="Collapsed" Cursor="SizeWE">
+                            <Border Width="3" MaxHeight="16" Margin="1,3" CornerRadius="1.5" Opacity="0.7" IsHitTestVisible="False"
+                                Background="{TemplateBinding Foreground}"/>
+                        </Border>
                     </Grid>
 
                     <ControlTemplate.Triggers>
                         <DataTrigger Binding="{Binding IsSelected}" Value="True">
-                            <Setter TargetName="MainBorder" Property="BorderBrush" 
-                Value="{Binding SelectedBorderBrush, RelativeSource={RelativeSource TemplatedParent}}" />
-                            <Setter TargetName="MainBorder" Property="BorderThickness" 
-                Value="{Binding SelectedBorderThickness, RelativeSource={RelativeSource TemplatedParent}}" />
+                            <Setter TargetName="SelectionFrame" Property="Visibility" Value="Visible"/>
                         </DataTrigger>
+
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="HoverOverlay" Property="Opacity" Value="0.1"/>
+                        </Trigger>
 
                         <MultiTrigger>
                             <MultiTrigger.Conditions>
@@ -173,6 +195,10 @@
         <Style.Triggers>
             <Trigger Property="IsMilestone" Value="True">
                 <Setter Property="ClipToBounds" Value="False" />
+                <!-- ラベルは記号の外(チャートの地の上)に出るので、テーマの文字色を使う。
+                     Cross と X は枠の色だけで描くので、薄い縁の色のままだと見えない -->
+                <Setter Property="Foreground" Value="{DynamicResource FrostNova.Brush.Text}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource FrostNova.Brush.TextSub}" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="{x:Type local:TimeRangeControl}">
@@ -335,6 +361,29 @@
             </Trigger>
         </Style.Triggers>
 
+    </Style>
+
+    <!-- 行見出しとチャートの境目。触れたときだけ色を出す -->
+    <Style x:Key="chartSplitterStyle" TargetType="{x:Type GridSplitter}">
+        <Setter Property="Width" Value="4" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="{x:Type GridSplitter}">
+                    <Border Background="{TemplateBinding Background}" />
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Accent}" />
+            </Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+                <Setter Property="Background" Value="{DynamicResource FrostNova.Brush.Accent}" />
+            </Trigger>
+        </Style.Triggers>
     </Style>
 
 </ResourceDictionary>

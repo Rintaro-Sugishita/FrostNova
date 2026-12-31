@@ -105,18 +105,27 @@ namespace FrostNova.TimeRangeChart.Wpf
         }
         public static readonly DependencyProperty ScaleIncrementProperty = DependencyProperty.Register(nameof(ScaleIncrement), typeof(TimeSpan), typeof(GridTimeRangeChart), new PropertyMetadata(new TimeSpan(1, 0, 0)));
 
+        /// <summary>
+        /// Interval of the minor ticks. They are drawn when it is shorter than <see cref="ScaleIncrement"/>.
+        /// Zero, the default, draws none.
+        /// </summary>
         public TimeSpan SubScaleIncrement
         {
             get { return (TimeSpan)GetValue(SubScaleIncrementProperty); }
             set { SetValue(SubScaleIncrementProperty, value); }
         }
-        public static DependencyProperty SubScaleIncrementProperty = DependencyProperty.Register(nameof(SubScaleIncrement), typeof(TimeSpan), typeof(GridTimeRangeChart), new PropertyMetadata(new TimeSpan(1, 0, 0)));
+        public static DependencyProperty SubScaleIncrementProperty = DependencyProperty.Register(nameof(SubScaleIncrement), typeof(TimeSpan), typeof(GridTimeRangeChart), new PropertyMetadata(TimeSpan.Zero, OnColumnHeaderLayoutChanged));
+
+        /// <summary>
+        /// Format of the labels at the minor ticks. They are shown when <see cref="HeaderLabelPlacement"/> is
+        /// <see cref="Wpf.HeaderLabelPlacement.Line"/> and there is enough space for them.
+        /// </summary>
         public string SubScaleFormat
         {
             get { return (string)GetValue(SubScaleFormatProperty); }
             set { SetValue(SubScaleFormatProperty, value); }
         }
-        public static DependencyProperty SubScaleFormatProperty = DependencyProperty.Register(nameof(SubScaleFormat), typeof(string), typeof(GridTimeRangeChart));
+        public static DependencyProperty SubScaleFormatProperty = DependencyProperty.Register(nameof(SubScaleFormat), typeof(string), typeof(GridTimeRangeChart), new PropertyMetadata(null, OnColumnHeaderLayoutChanged));
 
 
 
@@ -246,6 +255,17 @@ namespace FrostNova.TimeRangeChart.Wpf
         }
         public static readonly DependencyProperty AllowMultiDragProperty =
             DependencyProperty.Register(nameof(AllowMultiDrag), typeof(bool), typeof(GridTimeRangeChart), new PropertyMetadata(true));
+
+        /// <summary>
+        /// Whether the tasks can be selected, moved and resized with the keyboard. The default is true.
+        /// </summary>
+        public bool AllowKeyboardOperation
+        {
+            get => (bool)GetValue(AllowKeyboardOperationProperty);
+            set => SetValue(AllowKeyboardOperationProperty, value);
+        }
+        public static readonly DependencyProperty AllowKeyboardOperationProperty =
+            DependencyProperty.Register(nameof(AllowKeyboardOperation), typeof(bool), typeof(GridTimeRangeChart), new PropertyMetadata(true));
 
         #endregion
 
@@ -587,6 +607,31 @@ namespace FrostNova.TimeRangeChart.Wpf
             DependencyProperty.Register(nameof(SummaryHeaderForeground), typeof(Brush), typeof(GridTimeRangeChart),
                 new PropertyMetadata(Brushes.Black, OnColumnHeaderLayoutChanged));
 
+        /// <summary>
+        /// Where the labels of the time axis are placed: in the middle of each column (default, for dates)
+        /// or on each ruled line (for times).
+        /// </summary>
+        public HeaderLabelPlacement HeaderLabelPlacement
+        {
+            get => (HeaderLabelPlacement)GetValue(HeaderLabelPlacementProperty);
+            set => SetValue(HeaderLabelPlacementProperty, value);
+        }
+        public static readonly DependencyProperty HeaderLabelPlacementProperty =
+            DependencyProperty.Register(nameof(HeaderLabelPlacement), typeof(HeaderLabelPlacement), typeof(GridTimeRangeChart),
+                new PropertyMetadata(HeaderLabelPlacement.Cell, OnColumnHeaderLayoutChanged));
+
+        /// <summary>
+        /// Fill of the header band above the chart and of the corner above the row headers.
+        /// </summary>
+        public Brush? ColumnHeaderBackground
+        {
+            get => (Brush?)GetValue(ColumnHeaderBackgroundProperty);
+            set => SetValue(ColumnHeaderBackgroundProperty, value);
+        }
+        public static readonly DependencyProperty ColumnHeaderBackgroundProperty =
+            DependencyProperty.Register(nameof(ColumnHeaderBackground), typeof(Brush), typeof(GridTimeRangeChart),
+                new PropertyMetadata(null));
+
         private static void OnColumnHeaderLayoutChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         {
             if (d is GridTimeRangeChart self && self._columnHeaderLayer != null)
@@ -730,6 +775,19 @@ namespace FrostNova.TimeRangeChart.Wpf
             nameof(PreviewTaskDrop), RoutingStrategy.Bubble,
             typeof(EventHandler<DropOnRowEventArgs>), typeof(GridTimeRangeChart));
 
+        /// <summary>
+        /// Occurs when Delete is pressed on the selected tasks. The chart itself removes nothing.
+        /// </summary>
+        public event EventHandler<TaskDeleteRequestedEventArgs> TaskDeleteRequested
+        {
+            add { AddHandler(TaskDeleteRequestedEvent, value); }
+            remove { RemoveHandler(TaskDeleteRequestedEvent, value); }
+        }
+        public static readonly RoutedEvent TaskDeleteRequestedEvent =
+        EventManager.RegisterRoutedEvent(
+            nameof(TaskDeleteRequested), RoutingStrategy.Bubble,
+            typeof(EventHandler<TaskDeleteRequestedEventArgs>), typeof(GridTimeRangeChart));
+
 
         /// <summary>
         /// 列ヘッダ（時間軸ヘッダ）がクリックされたときに発生する。
@@ -776,7 +834,7 @@ namespace FrostNova.TimeRangeChart.Wpf
             {
                 columnHeaderScrollViewer.ScrollChanged += (s, e) =>
                 {
-                    if (e.HorizontalChange != 0) _columnHeaderLayer?.InvalidateVisual();
+                    if (e.HorizontalChange != 0 || e.ViewportWidthChange != 0) _columnHeaderLayer?.InvalidateVisual();
                 };
             }
 
@@ -850,9 +908,6 @@ namespace FrostNova.TimeRangeChart.Wpf
                     GeneralHelper.SetBehavior(_chart, footerHSyncBehavior, true);
                     footerHSyncBehavior.SyncTarget = _footerScrollViewer;
                 }
-
-                verticalSyncBehavior.SyncTarget = _rowHeaderListBox;
-
             };
             if (_chart != null)
             {
@@ -867,6 +922,7 @@ namespace FrostNova.TimeRangeChart.Wpf
             AddHandler(TimeRangeChart.TaskDropEvent, new EventHandler<DropOnRowEventArgs>(OnTaskDrop));
             AddHandler(TimeRangeChart.TaskDragStartEvent, new EventHandler<DragDropRangeEventArgs>(OnTaskDragStart));
             AddHandler(TimeRangeChart.TaskDragEndEvent, new EventHandler<DragDropRangeEventArgs>(OnTaskDragEnd));
+            AddHandler(TimeRangeChart.TaskDeleteRequestedEvent, new EventHandler<TaskDeleteRequestedEventArgs>(OnTaskDeleteRequested));
 
             AddHandler(TimeRangeChart.ChartBackgroundLeftClickEvent,
                 new EventHandler<ChartBackgroundClickEventArgs>(OnChartBackgroundLeftClick));
@@ -1070,6 +1126,13 @@ namespace FrostNova.TimeRangeChart.Wpf
 
         }
 
+
+        private void OnTaskDeleteRequested(object? sender, TaskDeleteRequestedEventArgs e)
+        {
+            var newArgs = new TaskDeleteRequestedEventArgs(TaskDeleteRequestedEvent, e.Tasks);
+            RaiseEvent(newArgs);
+            if (newArgs.Handled) e.Handled = true;
+        }
 
         protected void OnViewPortChanged(object? sender, RoutedEventArgs e)
         {

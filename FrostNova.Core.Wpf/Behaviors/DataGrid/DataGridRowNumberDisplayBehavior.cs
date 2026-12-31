@@ -11,6 +11,8 @@ namespace FrostNova.Core.Wpf.Behaviors
             base.OnAttached();
             AssociatedObject.LoadingRow += OnLoadingRow;
             AssociatedObject.ItemContainerGenerator.ItemsChanged += ItemContainerGenerator_ItemsChanged;
+            // Rows that are already shown do not raise LoadingRow again.
+            RefreshRowHeaders();
         }
 
         protected override void OnDetaching()
@@ -18,6 +20,8 @@ namespace FrostNova.Core.Wpf.Behaviors
             base.OnDetaching();
             AssociatedObject.LoadingRow -= OnLoadingRow;
             AssociatedObject.ItemContainerGenerator.ItemsChanged -= ItemContainerGenerator_ItemsChanged;
+            foreach (var row in ShownRows())
+                row.ClearValue(DataGridRow.HeaderProperty);
         }
 
         private void OnLoadingRow(object? sender, DataGridRowEventArgs e)
@@ -32,12 +36,13 @@ namespace FrostNova.Core.Wpf.Behaviors
 
         private void RefreshRowHeaders()
         {
-            foreach (var item in AssociatedObject.Items)
-            {
-                var row = AssociatedObject.ItemContainerGenerator.ContainerFromItem(item) as DataGridRow;
-                if (row != null)
-                    row.Header = (row.GetIndex() + 1).ToString();
-            }
+            foreach (var row in ShownRows())
+                row.Header = (row.GetIndex() + 1).ToString();
         }
+
+        private IEnumerable<DataGridRow> ShownRows()
+            => AssociatedObject.Items.Cast<object>()
+                .Select(item => AssociatedObject.ItemContainerGenerator.ContainerFromItem(item))
+                .OfType<DataGridRow>();
     }
 }

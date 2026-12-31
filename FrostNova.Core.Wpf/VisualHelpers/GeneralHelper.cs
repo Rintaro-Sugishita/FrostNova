@@ -189,19 +189,28 @@ namespace FrostNova.Core.Wpf.VisualHelpers
 
         #region behaviors
 
+        /// <summary>
+        /// Attaches the behavior when the new value of the changed property is true, and detaches it when it is
+        /// false or null.
+        /// </summary>
         public static void SetBehavior<T>(DependencyObject d, DependencyPropertyChangedEventArgs e) where T : Behavior, new()
         {
-            var isEnable = e.NewValue as bool?;
-            if (isEnable != null)
-            {
-                SetBehavior<T>(d, isEnable.Value);
-            }
+            SetBehavior<T>(d, e.NewValue is true);
         }
 
+        /// <summary>
+        /// Attaches or detaches the behavior of type <typeparamref name="T"/>. One that is already attached stays,
+        /// because it may have been set up with commands, while a style only switches the behavior on.
+        /// </summary>
         public static void SetBehavior<T>(DependencyObject d, bool isEnable) where T : Behavior, new()
         {
-            var behavior = new T();
-            SetBehavior(d, behavior);
+            if (isEnable)
+            {
+                if (!Microsoft.Xaml.Behaviors.Interaction.GetBehaviors(d).OfType<T>().Any())
+                    SetBehavior(d, new T());
+            }
+            else
+                ClearBehavior<T>(d);
         }
 
         public static void SetBehavior(DependencyObject d, Behavior behavior, bool allowDuplicateBehaviorType = false)

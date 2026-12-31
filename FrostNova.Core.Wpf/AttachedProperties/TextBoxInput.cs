@@ -22,7 +22,15 @@ namespace FrostNova.Core.Wpf.AttachedProperties
                 "FormatType",
                 typeof(InputFormatType),
                 typeof(TextBoxInput),
-                new PropertyMetadata(InputFormatType.None));
+                new PropertyMetadata(InputFormatType.None, OnImeRelatedPropertyChanged));
+
+        // 入力中に書式や文字種が変わったら、IME の状態もその場で合わせる
+        private static void OnImeRelatedPropertyChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
+        {
+            if (d is TextBox { IsKeyboardFocused: true } textBox)
+                Microsoft.Xaml.Behaviors.Interaction.GetBehaviors(textBox)
+                    .OfType<Behaviors.TextBoxInputLimitBehavior>().FirstOrDefault()?.UpdateIme();
+        }
 
         #region text properties
 
@@ -31,7 +39,7 @@ namespace FrostNova.Core.Wpf.AttachedProperties
             "AllowedCharTypes",
             typeof(AllowedCharTypes),
             typeof(TextBoxInput),
-            new PropertyMetadata(AllowedCharTypes.All));
+            new PropertyMetadata(AllowedCharTypes.All, OnImeRelatedPropertyChanged));
 
         public static void SetAllowedCharTypes(DependencyObject obj, AllowedCharTypes value)
             => obj.SetValue(AllowedCharTypesProperty, value);
@@ -140,6 +148,60 @@ namespace FrostNova.Core.Wpf.AttachedProperties
                 typeof(bool),
                 typeof(TextBoxInput),
                 new PropertyMetadata(false));
+
+
+        /// <summary>Gets the format string of the finished number, or null.</summary>
+        public static string? GetNumberFormat(DependencyObject obj)
+            => (string?)obj.GetValue(NumberFormatProperty);
+
+        /// <summary>
+        /// Sets the format string of the finished number, such as <c>#,0.##</c>. It can have digits and separators only.
+        /// By default all decimal digits are shown.
+        /// </summary>
+        public static void SetNumberFormat(DependencyObject obj, string? value)
+            => obj.SetValue(NumberFormatProperty, value);
+
+        public static readonly DependencyProperty NumberFormatProperty =
+            DependencyProperty.RegisterAttached(
+                "NumberFormat",
+                typeof(string),
+                typeof(TextBoxInput),
+                new PropertyMetadata(null));
+
+
+        /// <summary>Gets the smallest number allowed, or null when there is no lower limit.</summary>
+        public static decimal? GetMinimum(DependencyObject obj)
+            => (decimal?)obj.GetValue(MinimumProperty);
+
+        /// <summary>
+        /// Sets the smallest number allowed. A smaller one becomes this value when editing ends. With 0 or more,
+        /// a minus sign cannot be typed.
+        /// </summary>
+        public static void SetMinimum(DependencyObject obj, decimal? value)
+            => obj.SetValue(MinimumProperty, value);
+
+        public static readonly DependencyProperty MinimumProperty =
+            DependencyProperty.RegisterAttached(
+                "Minimum",
+                typeof(decimal?),
+                typeof(TextBoxInput),
+                new PropertyMetadata(null));
+
+
+        /// <summary>Gets the largest number allowed, or null when there is no upper limit.</summary>
+        public static decimal? GetMaximum(DependencyObject obj)
+            => (decimal?)obj.GetValue(MaximumProperty);
+
+        /// <summary>Sets the largest number allowed. A larger one becomes this value when editing ends.</summary>
+        public static void SetMaximum(DependencyObject obj, decimal? value)
+            => obj.SetValue(MaximumProperty, value);
+
+        public static readonly DependencyProperty MaximumProperty =
+            DependencyProperty.RegisterAttached(
+                "Maximum",
+                typeof(decimal?),
+                typeof(TextBoxInput),
+                new PropertyMetadata(null));
 
         #endregion
 

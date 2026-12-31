@@ -82,6 +82,34 @@ namespace FrostNova.Core.Wpf.VisualHelpers
             // DataGridの選択セルをクリア
             grid.SelectedCells.Clear();
         }
+        /// <summary>
+        /// True while cells are being selected or deselected in bulk and more are to come.
+        /// Handlers of <see cref="DataGrid.SelectedCellsChanged"/> can skip their refresh meanwhile.
+        /// </summary>
+        private static readonly DependencyProperty IsSelectingManyProperty =
+            DependencyProperty.RegisterAttached("IsSelectingMany", typeof(bool), typeof(DataGridHelper), new PropertyMetadata(false));
+
+        internal static bool GetIsSelectingMany(DataGrid grid) => (bool)grid.GetValue(IsSelectingManyProperty);
+
+        private static void AddCells(DataGrid grid, IEnumerable<DataGridCellInfo> cells)
+            => ChangeCells(grid, cells.Where(ci => !grid.SelectedCells.Contains(ci)).ToList(), ci => grid.SelectedCells.Add(ci));
+
+        private static void ChangeCells(DataGrid grid, List<DataGridCellInfo> cells, Action<DataGridCellInfo> change)
+        {
+            if (cells.Count == 0) return;
+            grid.SetValue(IsSelectingManyProperty, true);
+            try
+            {
+                for (int i = 0; i < cells.Count - 1; i++) change(cells[i]);
+            }
+            finally
+            {
+                grid.ClearValue(IsSelectingManyProperty);
+            }
+            // The last change is raised without the flag, so it does the one refresh.
+            change(cells[^1]);
+        }
+
         internal static void SelectWholeColumn(DataGrid grid, DataGridColumn column)
         {
             // Itemsをループして、各行の DataGridCellInfo を SelectedCells に追加
@@ -93,14 +121,7 @@ namespace FrostNova.Core.Wpf.VisualHelpers
                 toAdd.Add(new DataGridCellInfo(item, column));
             }
 
-            // 追加（SelectedCells は IList<DataGridCellInfo>）
-            foreach (var ci in toAdd)
-            {
-                if (grid.SelectedCells.Contains(ci) == false)
-                {
-                    grid.SelectedCells.Add(ci);
-                }
-            }
+            AddCells(grid, toAdd);
         }
         internal static void SelectWholeRow(DataGrid grid, DataGridRow row)
         {
@@ -114,14 +135,7 @@ namespace FrostNova.Core.Wpf.VisualHelpers
                 toAdd.Add(new DataGridCellInfo(row.Item, column));
             }
 
-            // 追加（SelectedCells は IList<DataGridCellInfo>）
-            foreach (var ci in toAdd)
-            {
-                if (grid.SelectedCells.Contains(ci) == false)
-                {
-                    grid.SelectedCells.Add(ci);
-                }
-            }
+            AddCells(grid, toAdd);
         }
 
         internal static void DeselectWholeColumn(DataGrid grid, DataGridColumn column)
@@ -131,8 +145,17 @@ namespace FrostNova.Core.Wpf.VisualHelpers
                                .Where(ci => ci.Column == column)
                                .ToList();
 
-            foreach (var ci in toRemove)
-                grid.SelectedCells.Remove(ci);
+            ChangeCells(grid, toRemove, ci => grid.SelectedCells.Remove(ci));
+        }
+
+        internal static void DeselectWholeRow(DataGrid grid, DataGridRow row)
+        {
+            // SelectedCells から同じ行のものを取り除く
+            var toRemove = grid.SelectedCells
+                               .Where(ci => Equals(ci.Item, row.Item))
+                               .ToList();
+
+            ChangeCells(grid, toRemove, ci => grid.SelectedCells.Remove(ci));
         }
 
         public static DataGrid? GetDataGrid(DataGridCell cell)

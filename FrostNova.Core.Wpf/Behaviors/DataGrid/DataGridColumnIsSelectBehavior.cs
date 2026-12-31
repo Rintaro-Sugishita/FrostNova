@@ -1,92 +1,80 @@
 using FrostNova.Core.Wpf.AttachedProperties;
 using FrostNova.Core.Wpf.VisualHelpers;
 using Microsoft.Xaml.Behaviors;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Reflection.PortableExecutable;
-using System.Text;
-using System.Threading.Tasks;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Threading;
 
 namespace FrostNova.Core.Wpf.Behaviors
 {
+    /// <summary>
+    /// Marks the column headers and row headers that contain selected cells.
+    /// </summary>
     public class DataGridColumnIsSelectBehavior : Behavior<DataGrid>
     {
         protected override void OnAttached()
         {
             base.OnAttached();
             AssociatedObject.SelectedCellsChanged += OnSelectedCellsChanged;
+            AssociatedObject.LoadingRow += OnLoadingRow;
         }
 
         protected override void OnDetaching()
         {
             base.OnDetaching();
             AssociatedObject.SelectedCellsChanged -= OnSelectedCellsChanged;
+            AssociatedObject.LoadingRow -= OnLoadingRow;
         }
 
         private void OnSelectedCellsChanged(object sender, SelectedCellsChangedEventArgs e)
         {
             var grid = AssociatedObject;
+            // Selecting a whole column adds the cells one by one. Only the last one needs a refresh.
+            if (DataGridHelper.GetIsSelectingMany(grid)) return;
 
-            // すべての列のフラグをリセット
-            foreach (var col in grid.Columns)
+            var columns = new HashSet<DataGridColumn>();
+            var items = new HashSet<object>();
+            foreach (var cell in grid.SelectedCells)
             {
-                var header = GetColumnHeader(grid, col);
-                if (header != null)
-                {
-                    DataGridColumnHeaderEx.SetIsSelectedHeader(header, false);
-                    DataGridColumnHeaderEx.SetIsAllSelectedHeader(header, false);
-                }
+                columns.Add(cell.Column);
+                items.Add(cell.Item);
             }
 
-            //すべての行のフラグをリセット
-            foreach (var item in grid.Items)
+            foreach (var header in GeneralHelper.FindVisualChildren<DataGridColumnHeader>(grid))
             {
-                var rowHeader = DataGridHelper.GetRowHeader(grid, item);
-                if (rowHeader != null)
-                {
-                    DataGridRowHeaderEx.SetIsSelectedHeader(rowHeader, false);
-                    DataGridRowHeaderEx.SetIsAllSelectedHeader(rowHeader, false);
-                }
+                DataGridColumnHeaderEx.SetIsSelectedHeader(header, header.Column != null && columns.Contains(header.Column));
+                DataGridColumnHeaderEx.SetIsAllSelectedHeader(header, false);
             }
 
-
-            // 選択列にフラグを立てる
-            var selectedCols = grid.SelectedCells.Select(x => x.Column).Distinct();
-            foreach (var col in selectedCols)
+            foreach (var header in GeneralHelper.FindVisualChildren<DataGridRowHeader>(grid))
             {
-                var header = GetColumnHeader(grid, col);
-                if (header != null)
-                    DataGridColumnHeaderEx.SetIsSelectedHeader(header, true);
+                var row = DataGridHelper.GetRow(header);
+                Mark(header, row != null && items.Contains(row.Item));
             }
-
-            //var selectedCol = grid.SelectedCells.FirstOrDefault().Column;
-            //if (selectedCol != null)
-            //{
-            //    var header = GetColumnHeader(grid, selectedCol);
-            //    if (header != null)
-            //        DataGridColumnHeaderEx.SetIsSelectedHeader(header, true);
-            //}
-
-
-            //選択行にフラグを立てる
-            var selectedRows = grid.SelectedCells.Select(x => DataGridHelper.GetRowHeader(grid, x)).Where(x=> x!=null).Cast<DataGridRowHeader>().Distinct();
-            foreach (var row in selectedRows)
-            {
-                DataGridRowHeaderEx.SetIsSelectedHeader(row, true);
-            }
-
         }
 
-        private DataGridColumnHeader? GetColumnHeader(DataGrid grid, DataGridColumn column)
+        private void OnLoadingRow(object? sender, DataGridRowEventArgs e)
         {
-            return
-               GeneralHelper.FindVisualChildren<DataGridColumnHeader>(grid)
-                .FirstOrDefault(h => h.Column == column);
+            // Rows are reused while scrolling, so the mark of the previous item has to be replaced.
+            // A new row has no header yet; it exists once the row has been laid out.
+            var row = e.Row;
+            if (DataGridHelper.GetRowHeader(row) is { } header)
+                Mark(header, IsRowSelected(row));
+            else
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, () =>
+                {
+                    if (AssociatedObject != null && DataGridHelper.GetRowHeader(row) is { } made)
+                        Mark(made, IsRowSelected(row));
+                });
         }
 
-        
+        private bool IsRowSelected(DataGridRow row)
+            => AssociatedObject.SelectedCells.Any(cell => Equals(cell.Item, row.Item));
+
+        private static void Mark(DataGridRowHeader header, bool selected)
+        {
+            DataGridRowHeaderEx.SetIsSelectedHeader(header, selected);
+            DataGridRowHeaderEx.SetIsAllSelectedHeader(header, false);
+        }
     }
 }

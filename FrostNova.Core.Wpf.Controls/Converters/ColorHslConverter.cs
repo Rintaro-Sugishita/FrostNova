@@ -200,50 +200,16 @@ namespace FrostNova.Core.Wpf.Controls.Converters
                 text = text.Substring(1, text.Length - 1);
             }
 
-            byte? alphaValue = null;
-            byte? redValue = null;
-            byte? greenValue = null;
-            byte? blueValue = null;
-
-            try
-            {
-                if (text.Length >= 2)
-                {
-                    redValue = System.Convert.ToByte(text.Substring(0, 2), 16);
-                }
-
-                if (text.Length >= 4)
-                {
-                    greenValue = System.Convert.ToByte(text.Substring(2, 2), 16);
-                }
-
-                if (text.Length >= 6)
-                {
-                    blueValue = System.Convert.ToByte(text.Substring(4, 2), 16);
-                }
-
-                if (text.Length >= 8)
-                {
-                    alphaValue = System.Convert.ToByte(text.Substring(0, 2), 16);
-                    redValue = System.Convert.ToByte(text.Substring(2, 2), 16);
-                    greenValue = System.Convert.ToByte(text.Substring(4, 2), 16);
-                    blueValue = System.Convert.ToByte(text.Substring(6, 2), 16);
-                }
-
-            }
-            catch
+            // Partial input such as 7 digits is not a color yet and must not be truncated to 6.
+            if ((text.Length != 6 && text.Length != 8)
+                || !uint.TryParse(text, System.Globalization.NumberStyles.AllowHexSpecifier,
+                    System.Globalization.CultureInfo.InvariantCulture, out var value))
             {
                 return null;
             }
 
-            if (redValue.HasValue && greenValue.HasValue && blueValue.HasValue)
-            {
-                return Color.FromRgb(redValue.Value, greenValue.Value, blueValue.Value);
-            }
-            else
-            {
-                return null;
-            }
+            byte alpha = text.Length == 8 ? (byte)(value >> 24) : (byte)0xFF;
+            return Color.FromArgb(alpha, (byte)(value >> 16), (byte)(value >> 8), (byte)value);
         }
 
     }

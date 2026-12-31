@@ -31,7 +31,7 @@
     <SolidColorBrush x:Key="FrostNova.Brush.ControlHover" Color="#3A4150" />
 
     <!-- アクセント / 進捗 -->
-    <SolidColorBrush x:Key="FrostNova.Brush.Accent" Color="#4CC2FF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.Accent" Color="#4A90C2" />
     <SolidColorBrush x:Key="FrostNova.Brush.ProgressTrack" Color="#3A4048" />
 
     <!-- メッセージアイコン（丸地は暗い面でも沈まないよう明るめにする） -->
@@ -48,7 +48,7 @@
     <SolidColorBrush x:Key="FrostNova.Brush.HeaderBorder" Color="#4A515C" />
     <SolidColorBrush x:Key="FrostNova.Brush.HeaderLine" Color="#4A515C" />
     <!-- 見出しの選択状態 -->
-    <SolidColorBrush x:Key="FrostNova.Brush.HeaderSelected" Color="#2F5B45" />
+    <SolidColorBrush x:Key="FrostNova.Brush.HeaderSelected" Color="#284638" />
     <SolidColorBrush x:Key="FrostNova.Brush.HeaderAllSelected" Color="#0F8A48" />
     <SolidColorBrush x:Key="FrostNova.Brush.HeaderAllSelectedHover" Color="#0C7A3F" />
     <SolidColorBrush x:Key="FrostNova.Brush.OnAccentText" Color="#FFFFFF" />
@@ -56,10 +56,14 @@
     <SolidColorBrush x:Key="FrostNova.Brush.RowSelected" Color="#2F4256" />
 
     <!-- 入力まわり -->
-    <SolidColorBrush x:Key="FrostNova.Brush.FocusOutline" Color="#4CD17A" />
+    <SolidColorBrush x:Key="FrostNova.Brush.FocusOutline" Color="#3A8A5A" />
     <SolidColorBrush x:Key="FrostNova.Brush.ControlHoverBorder" Color="#5A9BD5" />
-    <SolidColorBrush x:Key="FrostNova.Brush.ControlFocusBorder" Color="#4CC2FF" />
+    <SolidColorBrush x:Key="FrostNova.Brush.ControlFocusBorder" Color="#4A90C2" />
     <SolidColorBrush x:Key="FrostNova.Brush.PlaceholderText" Color="#7C8696" />
+    <!-- タグ(TagBox)の札 -->
+    <SolidColorBrush x:Key="FrostNova.Brush.TagFace" Color="#2A5750" />
+    <SolidColorBrush x:Key="FrostNova.Brush.TagText" Color="#C9DDD8" />
+    <SolidColorBrush x:Key="FrostNova.Brush.TagButton" Color="#3A736A" />
     <SolidColorBrush x:Key="FrostNova.Brush.InputBorder" Color="#4A515C" />
 
     <!-- スクロールバー（半透明。親の地色に薄く乗る） -->

@@ -11,6 +11,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 
 namespace FrostNova.Core.Wpf.Behaviors
 {
@@ -18,6 +19,8 @@ namespace FrostNova.Core.Wpf.Behaviors
     {
         private Popup? _popup;
         private StackPanel? _menuPanel;
+        private Border? _menuBorder;
+        private Button[] _menuButtons = [];
         private string? _settingsPath = null;
 
         private Button? _cornerButton;
@@ -47,38 +50,21 @@ namespace FrostNova.Core.Wpf.Behaviors
             AssociatedObject.Unloaded += OnUnloaded;
             AssociatedObject.LayoutUpdated += AssociatedObject_LayoutUpdated;
 
-            var window = System.Windows.Window.GetWindow(AssociatedObject);
-            if (window != null)
-            {
-                window.Closed += OnWindowClosed;
-            }
-            else
-            {
-                var dis = AssociatedObject.Dispatcher;
-                dis.BeginInvoke((Action)(() =>
-                {
-                    while (true)
-                    {
-                        try
-                        {
-                            var w = Window.GetWindow(AssociatedObject);
-                            if (w != null)
-                            {
-                                w.Closed += OnWindowClosed;
-                                return;
-                            }
-                            else
-                            {
-                                System.Threading.Thread.Sleep(200);
-                            }
-                        }
-                        catch (Exception ex)
-                        {
-                            System.Diagnostics.Trace.WriteLine(ex);
-                        }
-                    }
-                }));
-            }
+            // The window is not known yet while the XAML is being loaded.
+            AssociatedObject.Loaded += OnLoaded;
+            WatchWindow(Window.GetWindow(AssociatedObject));
+        }
+
+        private Window? _window;
+
+        private void OnLoaded(object sender, RoutedEventArgs e) => WatchWindow(Window.GetWindow(AssociatedObject));
+
+        /// <summary>Saves the settings when the window closes. Replaces the window watched before.</summary>
+        private void WatchWindow(Window? window)
+        {
+            if (_window != null) _window.Closed -= OnWindowClosed;
+            _window = window;
+            if (_window != null) _window.Closed += OnWindowClosed;
         }
 
         protected override void OnDetaching()
@@ -89,9 +75,8 @@ namespace FrostNova.Core.Wpf.Behaviors
             if (_cornerButton != null)
                 _cornerButton.Click -= OnCornerClick;
 
-            var window = Window.GetWindow(AssociatedObject);
-            if (window != null)
-                window.Closed -= OnWindowClosed;
+            AssociatedObject.Loaded -= OnLoaded;
+            WatchWindow(null);
 
             base.OnDetaching();
         }
@@ -127,8 +112,9 @@ namespace FrostNova.Core.Wpf.Behaviors
 
         private void CreatePopup()
         {
-            var resetWidthsButton = new Button { Content = "幅リセット", Margin = new Thickness(2) };
-            var resetOrderButton  = new Button { Content = "位置リセット", Margin = new Thickness(2) };
+            var isJapanese = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName == "ja";
+            var resetWidthsButton = new Button { Content = isJapanese ? "幅リセット" : "Reset widths", Margin = new Thickness(2) };
+            var resetOrderButton  = new Button { Content = isJapanese ? "位置リセット" : "Reset order", Margin = new Thickness(2) };
             resetWidthsButton.Click += (_, _) => GetSizeBehavior()?.ResetWidths();
             resetOrderButton.Click  += (_, _) => GetSizeBehavior()?.ResetOrder();
 
@@ -147,19 +133,50 @@ namespace FrostNova.Core.Wpf.Behaviors
             outerPanel.Children.Add(new Separator { Margin = new Thickness(0, 4, 0, 2) });
             outerPanel.Children.Add(_menuPanel);
 
+            _menuButtons = [resetWidthsButton, resetOrderButton];
+            _menuBorder = new Border
+            {
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(8),
+                Padding = new Thickness(4),
+                // Room for the shadow.
+                Margin = new Thickness(6, 2, 14, 14),
+                Effect = new DropShadowEffect { BlurRadius = 12, ShadowDepth = 2, Direction = 270, Opacity = 0.25 },
+                Child = outerPanel
+            };
+
             _popup = new Popup
             {
                 Placement = PlacementMode.Bottom,
                 StaysOpen = false,
-                Child = new Border
-                {
-                    Background = SystemColors.WindowBrush,
-                    BorderBrush = SystemColors.ActiveBorderBrush,
-                    BorderThickness = new Thickness(1),
-                    CornerRadius = new CornerRadius(4),
-                    Child = outerPanel
-                }
+                AllowsTransparency = true,
+                Child = _menuBorder
             };
+        }
+
+        /// <summary>
+        /// Takes the colors from the grid. The popup is not in its tree, so it cannot look them up by itself,
+        /// and reading them each time it opens follows a theme change.
+        /// </summary>
+        private void ApplyMenuColors()
+        {
+            if (_menuBorder == null) return;
+
+            Brush Find(string key, Brush fallback) => AssociatedObject.TryFindResource(key) as Brush ?? fallback;
+
+            var text = Find("FrostNova.Brush.Text", SystemColors.WindowTextBrush);
+            _menuBorder.Background = Find("FrostNova.Brush.Surface", SystemColors.WindowBrush);
+            _menuBorder.BorderBrush = Find("FrostNova.Brush.Border", SystemColors.ActiveBorderBrush);
+
+            foreach (var button in _menuButtons)
+            {
+                button.Background = Find("FrostNova.Brush.Control", SystemColors.ControlBrush);
+                button.BorderBrush = Find("FrostNova.Brush.ControlBorder", SystemColors.ActiveBorderBrush);
+                button.Foreground = text;
+            }
+
+            foreach (var item in _menuPanel!.Children.OfType<Control>())
+                item.Foreground = text;
         }
 
         private DataGridColumnSizeSavingBehavior? GetSizeBehavior()
@@ -191,6 +208,7 @@ namespace FrostNova.Core.Wpf.Behaviors
                 _menuPanel.Children.Add(checkBox);
             }
 
+            ApplyMenuColors();
             _popup.PlacementTarget = sender as UIElement;
             _popup.IsOpen = true;
         }

@@ -22,6 +22,7 @@ namespace FrostNova.Core.Wpf.Controls.Views
         public ColorSelectDialog()
         {
             InitializeComponent();
+            FrostNova.Core.Wpf.Theming.FrostNovaTheme.Attach(this);
         }
     }
 }

@@ -135,7 +135,8 @@ public partial class MyViewModel : ObservableObject
 | `StartTime` | `DateTime` | Chart start time |
 | `EndTime` | `DateTime` | Chart end time |
 | `ScaleIncrement` | `TimeSpan` | Major tick interval (e.g. `TimeSpan.FromDays(1)`) |
-| `SubScaleFormat` | `string` | DateTime format for minor ticks (e.g. `"HH:mm"`) |
+| `SubScaleIncrement` | `TimeSpan` | Minor tick interval. Zero, the default, draws none; ticks that would be too close are not drawn either |
+| `SubScaleFormat` | `string` | DateTime format for minor ticks (e.g. `":mm"`). Shown with `HeaderLabelPlacement="Line"` when there is room for the text |
 | `HeaderFormat` | `string` | DateTime format for the header (e.g. `"MM/dd"`, `"yyyy/MM"`) |
 | `MinSpan` | `TimeSpan` | Minimum task duration (drag lower bound) |
 | `TimeUnit` | `TimeUnitType` | `Normal` (hours/days) or `Month` (calendar months) |
@@ -147,6 +148,8 @@ public partial class MyViewModel : ObservableObject
 |---|---|---|---|
 | `WidthPerRuledLine` | `double` | `100` | Pixels per major tick |
 | `RuledLineThickness` | `double` | `1` | Grid line thickness |
+| `HeaderLabelPlacement` | `HeaderLabelPlacement` | `Cell` | Position of the axis labels. `Cell`: middle of each column (for dates). `Line`: on each ruled line, including the last one (for times) |
+| `ColumnHeaderBackground` | `Brush` | theme header color | Fill of the time axis header and the top-left corner |
 | `RuledLineFill` | `Brush` | — | Grid line color |
 | `ChartHeight` | `double` | `80` | Base row height |
 | `MinRowWidth` | `double` | — | Minimum row header width |
@@ -173,6 +176,23 @@ public partial class MyViewModel : ObservableObject
 |---|---|---|---|
 | `AllowMultiSelection` | `bool` | `true` | Allow selecting multiple tasks |
 | `AllowMultiDrag` | `bool` | `true` | Allow dragging multiple selected tasks simultaneously |
+| `AllowKeyboardOperation` | `bool` | `true` | Allow keyboard operation |
+
+### Keyboard
+
+Click a task bar, or move to the chart with Tab.
+
+| Key | Action |
+|---|---|
+| Arrows | Select the neighboring task (left/right in the row, up/down in the next row that has tasks) |
+| `Ctrl`+Left/Right | Move the selected tasks in steps of `MinSpan` |
+| `Ctrl`+Up/Down | Move the task to the neighboring row |
+| `Shift`+Left/Right | Change the end time |
+| `Ctrl`+`Shift`+Left/Right | Change the start time |
+| `Ctrl`+`A` / `Esc` | Select all / clear the selection |
+| `Delete` | Raise `TaskDeleteRequested` (the chart removes nothing itself) |
+
+The keys follow the same settings as dragging (`CanDrag`, `CanExpandSpan`, `CanDragTasksBetweenRows`, …) and raise the same events once per key press.
 
 ### Viewport (read-only)
 
@@ -247,11 +267,11 @@ Use `TimeRangeStyle` to control properties of the task bar control (`TimeRangeCo
 
 | Property | Type | Description |
 |---|---|---|
-| `CanDrag` | `bool` | Allow moving the task by dragging |
-| `CanExpandSpan` | `bool` | Show left/right resize handles on hover |
+| `CanDrag` | `bool` | Allow moving the task (only when the model's `CanDrag` is `true` as well) |
+| `CanExpandSpan` | `bool` | Allow resizing and show the left/right handles on hover (only when the model's `CanExpandSpan` is `true` as well) |
 | `MinSpan` | `TimeSpan?` | Per-task minimum duration |
 | `Height` | `double` | Bar height |
-| `SelectedBorderBrush` | `Brush` | Border color when selected (default: Red) |
+| `SelectedBorderBrush` | `Brush` | Border color when selected (default: the theme's accent color) |
 | `SelectedBorderThickness` | `Thickness` | Border thickness when selected |
 
 ---
@@ -379,6 +399,7 @@ for (var day = chartStart; day <= chartEnd; day = day.AddDays(1))
 | `TaskDragEnd` | `DragDropRangeEventArgs` | A task is moved or resized |
 | `PreviewTaskDrop` | `DropOnRowEventArgs` | Before a cross-row drop is committed (cancellable) |
 | `TaskDrop` | `DropOnRowEventArgs` | After a cross-row drop is committed (cancellable) |
+| `TaskDeleteRequested` | `TaskDeleteRequestedEventArgs` | `Delete` is pressed. Set `Handled` to `true` after removing `Tasks` |
 
 ### Subscribing in XAML (Microsoft.Xaml.Behaviors)
 
